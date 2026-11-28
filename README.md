@@ -6,7 +6,7 @@ This repository contains the frontend monorepo for the web client. It is designe
 
 ## What’s in this repo
 
-- `apps/jam` — React/Vite SPA for live rehearsal sessions and lyrics playback
+- `apps/jam` — Svelte/Vite SPA for live rehearsal sessions and lyrics playback
 - `apps/mixingroom` — Svelte/Vite mixing room prototype
 - `packages/shared` — shared source code and utilities
 - `public` — root static assets served by the main Vite server
@@ -16,7 +16,7 @@ This repository contains the frontend monorepo for the web client. It is designe
 
 ## Features
 
-- React-based jam SPA for local rehearsal flows
+- Svelte-based jam SPA for local rehearsal flows
 - Browser-side lyric caching
 - Two track playback modes
 - WebRTC-based session synchronization
@@ -68,8 +68,8 @@ From the repo root:
 From `apps/jam` workspace:
 
 - `npm run dev --workspace=apps/jam` — run jam app dev server
-- `npm run storybook --workspace=apps/jam` — start Storybook
-- `npm run build-storybook --workspace=apps/jam` — build Storybook
+- `npm run storybook --workspace=apps/jam` — start Storybook for Svelte components
+- `npm run build-storybook --workspace=apps/jam` — build the Svelte Storybook
 - `npm run test --workspace=apps/jam` — run the jam workspace tests
 
 From `apps/mixingroom` workspace:
@@ -78,7 +78,7 @@ From `apps/mixingroom` workspace:
 
 ## Notes
 
-- `apps/jam` is the main React application
+- `apps/jam` is the main Svelte application
 - `apps/mixingroom` is a Svelte prototype app
 - `apps/profile` is currently a placeholder workspace
 - Root Vite proxies `/jam` and `/mixingroom`, while `/api` is forwarded to the backend service
@@ -92,7 +92,7 @@ From `apps/mixingroom` workspace:
 ## Contributing
 
 - Keep experiments in separate branches
-- Document Storybook stories in `apps/jam/src/stories`
+- Document Svelte component stories in `apps/jam/src/stories`
 - Keep frontend changes aligned with the backend API contract in `bandguy-api-server`
 
 ## Related repos

@@ -22,16 +22,14 @@
     "react-superstore": "github:pjcast/react-superstore#react-19.2.4"
   },
   "devDependencies": {
-    "@storybook/addon-onboarding": "10.3.4",
-    "@storybook/react": "10.3.4",
-    "@storybook/react-vite": "10.3.4",
+    "@storybook/svelte-vite": "10.6.9",
     "@typescript-eslint/eslint-plugin": "^8.57.1",
     "@typescript-eslint/parser": "^8.57.1",
     "concurrently": "^9.2.1",
     "eslint": "^10.1.0",
     "eslint-plugin-compat": "^7.0.1",
-    "eslint-plugin-storybook": "^10.3.4",
-    "storybook": "10.3.4",
+    "eslint-plugin-storybook": "10.6.9",
+    "storybook": "10.6.9",
     "typescript": "^5.9.3",
     "vite": "^8.0.3",
     "vitest": "^4.1.0"
