@@ -13,6 +13,8 @@ export interface PeerStoreItems {
 	peerMode: PeerOperationMode;
 	peerRole: PeerRole;
 	peerChannelDetail: JamChannelConnectionDetail | null;
+	/** Guest flag: true closes SSE while WebRTC is healthy; false opens/reopens it. */
+	webrtcConnected: boolean;
 }
 
 /** Peer Store - managing host/guest connections based on peer mode */
@@ -22,7 +24,8 @@ function createPeerStore () {
 	const { subscribe, update } = writable<PeerStoreItems>({
 		peerMode: PeerOperationMode.None,
 		peerRole: PeerRole.Player,
-		peerChannelDetail: null
+		peerChannelDetail: null,
+		webrtcConnected: false
 	});
 
 	function updateState(patch: Partial<PeerStoreItems>) {

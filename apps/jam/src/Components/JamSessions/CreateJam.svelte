@@ -53,26 +53,21 @@
 		onSuccess: (res) => {
 			LogInfo(`Channel Created`, 'CreateJam');
 
-			if (!res.success) {
+			if (!res.success || !res.data) {
 				showToast(`Failed to create channel: ${res.errorMessage ?? 'Unknown error'}`);
 				return;
 			}
 
-			const data = res.data!;
+			const channel = res.data;
 
 			peerStore.updateState({
 				peerChannelDetail: {
-					connectionIdentifier: data!.connectionIdentifier,
-					hostUser: data!.hostUser,
-					hostUserName: data!.hostUserName,
-					identifier: data!.identifier,
-					friendlyName: data!.friendlyName,
-					timestamp: data!.timestamp,
-					code: data!.code,
+					...channel,
 					status: 'connected'
 				},
 				peerRole: PeerRole.Leader,
-				peerMode: PeerOperationMode.Host
+				peerMode: PeerOperationMode.Host,
+				webrtcConnected: false
 			});
 
 			validationError = '';
@@ -105,27 +100,50 @@
 		mutation.mutate();
 	}
 
-	function reconnectChannel(channel: JamChannelDetail) {
+	async function reconnectChannel(channel: JamChannelDetail) {
 		LogInfo(`Reconnecting to channel: ${channel.friendlyName}`, 'CreateJam');
 
-		peerStore.updateState({
-			peerChannelDetail: {
-				hostUser: channel.hostUser,
-				hostUserName: channel.hostUserName,
-				connectionIdentifier: channel.connectionIdentifier,
+		try {
+			const response = await JamChannels.joinChannel({
 				identifier: channel.identifier,
-				friendlyName: channel.friendlyName,
-				timestamp: channel.timestamp,
 				code: channel.code,
-				status: 'connected'
-			}
-		});
+				connectionIdentifier: appState.connectionIdentifier
+			});
 
-		validationError = '';
+			if (!response.success || !response.data) {
+				showToast(`Failed to resume channel: ${response.errorMessage ?? 'Unknown error'}`);
+				return;
+			}
+
+			const resumedChannel = response.data;
+			if (!resumedChannel.connectionIdentifier) {
+				LogError('Resume response did not include the host connection identifier', 'CreateJam');
+				showToast('Could not reconnect to this jam. Please try again.');
+				return;
+			}
+
+			peerStore.updateState({
+				peerChannelDetail: {
+					...resumedChannel,
+					status: 'connected'
+				},
+				peerRole: PeerRole.Leader,
+				peerMode: PeerOperationMode.Host,
+				webrtcConnected: false
+			});
+
+			validationError = '';
+		} catch (error) {
+			LogError(`Failed to resume channel: ${error}`, 'CreateJam');
+			showToast(`Error trying to resume channel: ${error}`);
+		}
 	}
 
 	async function stopChannel(channel: JamChannelDetail) {
 		await JamChannels.deleteChannel(channel.identifier);
+		if ($peerStore.peerChannelDetail?.identifier === channel.identifier) {
+			peerStore.leaveJam();
+		}
 		channelsQuery.refetch();
 	}
 

@@ -1,4 +1,4 @@
-import { ApiResponseBase } from "@shared/services/syncuprocks/Types";
+import type { ApiResponseBase } from "@shared/services/syncuprocks/Types";
 
 export interface JamChannelDetail {
 	hostUser: string;
@@ -39,6 +39,11 @@ export class JamChannels {
 		const data = await fetch(`/api/musician/jam/channel/join/${join.identifier}/${join.code}/${join.connectionIdentifier}`, { method: "POST", headers: { "Content-Type": "application/json" }});
 		const response: ApiResponseBase<JamChannelDetail> = await data.json()
 		return response;
+	}
+
+	static openEventStream(join: JamChannelDetailJoin) {
+		const url = `/api/musician/jam/channel/join/${encodeURIComponent(join.identifier)}/${encodeURIComponent(join.code)}/${encodeURIComponent(join.connectionIdentifier)}/events`;
+		return new EventSource(url);
 	}
 
 	static async deleteChannel(identifier: string) {

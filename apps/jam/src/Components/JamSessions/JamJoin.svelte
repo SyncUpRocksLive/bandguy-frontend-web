@@ -66,25 +66,33 @@
 		},
 
 		onSuccess: (data) => {
-			if (!data.success) {
+			if (!data.success || !data.data) {
 				showToast(`Failed to join channel: ${data.errorMessage ?? 'Unknown error'}`);
+				return;
+			}
+
+			const joinedChannel = data.data;
+			if (!joinedChannel.connectionIdentifier) {
+				LogError('Join response did not include the host connection identifier', 'JoinJam');
+				showToast('Could not connect to the host. Please try again.');
 				return;
 			}
 
 			LogInfo(`Channel Joined`, 'JoinJam');
 			peerStore.updateState({
 				peerChannelDetail: {
-					hostUser: jamChannelSelected!.hostUser,
-					hostUserName: jamChannelSelected!.hostUserName,
-					connectionIdentifier: jamChannelSelected!.connectionIdentifier,
-					identifier: jamChannelSelected!.identifier,
-					friendlyName: jamChannelSelected!.friendlyName,
-					timestamp: jamChannelSelected!.timestamp,
-					code: jamChannelSelected!.code,
+					hostUser: joinedChannel.hostUser,
+					hostUserName: joinedChannel.hostUserName,
+					connectionIdentifier: joinedChannel.connectionIdentifier,
+					identifier: joinedChannel.identifier,
+					friendlyName: joinedChannel.friendlyName,
+					timestamp: joinedChannel.timestamp,
+					code: joinedChannel.code,
 					status: 'pending'
 				},
 				peerRole: PeerRole.Player,
-				peerMode: PeerOperationMode.Guest
+				peerMode: PeerOperationMode.Guest,
+				webrtcConnected: false
 			});
 		},
 		onError: (err) => {

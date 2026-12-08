@@ -1,4 +1,4 @@
-import { Message, MessageData } from './MessageTypes';
+import type { MessageData } from './MessageTypes';
 import { getUnixTime } from 'date-fns'
 
 export class Messages {
