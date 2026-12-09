@@ -3,6 +3,7 @@
 	import { router } from '@/Router.svelte';
 	import { auth } from "@shared/ui/stores/Auth.svelte";
 	import { peerStore } from "@/Stores/PeerStore.svelte"
+	import { syncStore } from "@/Stores/SyncStore.svelte";
 	import { Log } from '@shared/services/Logger';
 	import { getSetsOverview } from '@shared/services/syncuprocks/musician/Api';
 	import type { SetOverview } from '@shared/services/syncuprocks/musician/Types';
@@ -10,6 +11,7 @@
 	import CreateJam from '../JamSessions/CreateJam.svelte';
 	import JamJoin from '../JamSessions/JamJoin.svelte';
 	import { msToHMS } from '@shared/display/DisplayHelpers';
+	import SongView from '@/Components/SongPlayback/SongView.svelte';
 
 	// TODO: When joined to a jam from a different host - we must load their setlist
 	let query = createQuery(() => ({
@@ -80,8 +82,17 @@
 		<div class="control-grid">
 			{#if JamSetupDialog}
 				<JamSetupDialog />
-			{:else if $peerStore.peerChannelDetail && $peerStore.peerRole !== PeerRole.Leader}
-				WAITING FOR HOST TO START JAM
+			{:else if $peerStore.peerMode === PeerOperationMode.Guest && $peerStore.peerChannelDetail}
+				{#if $syncStore.currentSong}
+					<div class="guest-playback">
+						<h3>{$syncStore.currentSong.name}</h3>
+						<SongView song={$syncStore.currentSong} readOnly={true} />
+					</div>
+				{:else}
+					<div class="guest-waiting">
+						{$peerStore.webrtcConnected ? 'Waiting for the host to start a song' : 'Offline — local playback will resync when the host returns'}
+					</div>
+				{/if}
 			{:else}
 				<!-- TODO: Clean this style up -->
 				{#if query.isLoading}
@@ -200,6 +211,26 @@
 		background: #555555;
 		cursor: not-allowed;
 		opacity: 0.6;
+	}
+
+	.guest-playback {
+		display: flex;
+		flex: 1;
+		min-height: 0;
+		flex-direction: column;
+		padding: 1rem;
+		background: rgba(0, 0, 0, 0.8);
+		color: white;
+	}
+
+	.guest-playback h3 {
+		margin: 0 0 0.75rem;
+	}
+
+	.guest-waiting {
+		padding: 2rem;
+		color: white;
+		text-align: center;
 	}
 
 	@media (max-width: 768px) {

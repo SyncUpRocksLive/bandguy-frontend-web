@@ -67,7 +67,10 @@
 				},
 				peerRole: PeerRole.Leader,
 				peerMode: PeerOperationMode.Host,
-				webrtcConnected: false
+				webrtcConnected: false,
+				showConnectionDialog: false,
+				connectionStatus: 'host-ready',
+				connectedPeerCount: 0
 			});
 
 			validationError = '';
@@ -129,7 +132,10 @@
 				},
 				peerRole: PeerRole.Leader,
 				peerMode: PeerOperationMode.Host,
-				webrtcConnected: false
+				webrtcConnected: false,
+				showConnectionDialog: false,
+				connectionStatus: 'host-ready',
+				connectedPeerCount: 0
 			});
 
 			validationError = '';

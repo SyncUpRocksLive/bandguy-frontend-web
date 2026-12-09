@@ -4,9 +4,19 @@ export enum MessageDataType {
 	Text = 'Text'
 }
 
+export interface RTCSessionDescriptionSignal {
+	sessionId: string;
+	description: RTCSessionDescriptionInit;
+}
+
+export interface RTCIceCandidateSignal {
+	sessionId: string;
+	candidate: RTCIceCandidateInit;
+}
+
 export type MessageData =
-	|{type: MessageDataType.RTCSessionDescription, value: RTCSessionDescriptionInit}
-	|{type: MessageDataType.RTCIceCandidate, value: RTCIceCandidateInit}
+	|{type: MessageDataType.RTCSessionDescription, value: RTCSessionDescriptionSignal}
+	|{type: MessageDataType.RTCIceCandidate, value: RTCIceCandidateSignal}
 	|{type: MessageDataType.Text, value: string}
 
 export interface Message {

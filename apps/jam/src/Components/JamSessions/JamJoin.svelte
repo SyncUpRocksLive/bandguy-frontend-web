@@ -92,7 +92,10 @@
 				},
 				peerRole: PeerRole.Player,
 				peerMode: PeerOperationMode.Guest,
-				webrtcConnected: false
+				webrtcConnected: false,
+				showConnectionDialog: true,
+				connectionHasBeenEstablished: false,
+				connectionStatus: 'finding-host'
 			});
 		},
 		onError: (err) => {

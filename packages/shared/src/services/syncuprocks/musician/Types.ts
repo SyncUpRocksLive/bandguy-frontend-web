@@ -37,7 +37,7 @@ export interface Track {
 
 export interface Song {
 	id: number;
-	musicianId: string;
+	musicianId: number;
 	name: string;
 	durationMilliseconds: number;
 	createdAtMsUtc: number;

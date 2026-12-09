@@ -8,6 +8,17 @@ export interface JamChannelConnectionDetail extends JamChannelDetail {
 	status: 'connected' | 'pending' | 'disconnected';
 }
 
+export type PeerConnectionStatus =
+	| 'idle'
+	| 'host-ready'
+	| 'finding-host'
+	| 'getting-sdp'
+	| 'connecting'
+	| 'online'
+	| 'waiting-for-host'
+	| 'reconnecting'
+	| 'failed';
+
 export interface PeerStoreItems {
 	/** Current connection mode */
 	peerMode: PeerOperationMode;
@@ -15,6 +26,11 @@ export interface PeerStoreItems {
 	peerChannelDetail: JamChannelConnectionDetail | null;
 	/** Guest flag: true closes SSE while WebRTC is healthy; false opens/reopens it. */
 	webrtcConnected: boolean;
+	/** True only until the first guest WebRTC connection succeeds or is cancelled. */
+	showConnectionDialog: boolean;
+	connectionHasBeenEstablished: boolean;
+	connectionStatus: PeerConnectionStatus;
+	connectedPeerCount: number;
 }
 
 /** Peer Store - managing host/guest connections based on peer mode */
@@ -25,7 +41,11 @@ function createPeerStore () {
 		peerMode: PeerOperationMode.None,
 		peerRole: PeerRole.Player,
 		peerChannelDetail: null,
-		webrtcConnected: false
+		webrtcConnected: false,
+		showConnectionDialog: false,
+		connectionHasBeenEstablished: false,
+		connectionStatus: 'idle',
+		connectedPeerCount: 0
 	});
 
 	function updateState(patch: Partial<PeerStoreItems>) {
