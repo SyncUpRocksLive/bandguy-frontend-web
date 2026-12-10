@@ -70,11 +70,25 @@ From `apps/jam` workspace:
 - `npm run dev --workspace=apps/jam` — run jam app dev server
 - `npm run storybook --workspace=apps/jam` — start Storybook for Svelte components
 - `npm run build-storybook --workspace=apps/jam` — build the Svelte Storybook
-- `npm run test --workspace=apps/jam` — run the jam workspace tests
+- `npm run check --workspace=apps/jam` — run Svelte and TypeScript checks
 
 From `apps/mixingroom` workspace:
 
 - `npm run dev --workspace=apps/mixingroom` — run mixing room dev server
+
+## Focused Storybook and test candidates
+
+Use Storybook for states where visual differences matter, rather than adding a story for every component. The Jam stories focus on the top navigation and host/guest bandmate lists:
+
+- **Host and guest status panels:** local public name and role, empty and populated bandmate lists, and the host-only kick action. Include the same account on two distinct connections to verify the local connection is omitted without hiding its other connection.
+
+Prioritize automated tests for behavior that can silently break synchronization:
+
+- **Route and session lifecycle:** a stale host set URL after refresh returns to the host set picker; in-app Back does not trigger a second navigation or clear an active session.
+- **Roster and kick flow:** connecting/disconnecting peers updates the roster, and kicking one peer clears that guest's session and returns them to the join view.
+- **Playback message contract:** valid song, playback status, and time packets update guest state; malformed packets are rejected. Keep this focused on the packet contract and state transition rather than implementation details.
+
+Keep actual multi-client WebRTC checks as a small manual/release smoke test; avoid snapshots, broad UI coverage, and tests for trivial store accessors. The current repo has one Vitest file (`tests/Utilities/lyric.test.ts`) and no Jam workspace test script.
 
 ## Notes
 
