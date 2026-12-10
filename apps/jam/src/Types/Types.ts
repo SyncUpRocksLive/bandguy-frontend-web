@@ -1,6 +1,6 @@
 
 export interface ISyncUpOrchestrator {
-	sendCommand(cmd: string, payload: any): void;
+	sendCommand(cmd: string, payload: unknown): void;
 	disconnect(): void;
 }
 

@@ -8,6 +8,13 @@ export interface JamChannelConnectionDetail extends JamChannelDetail {
 	status: 'connected' | 'pending' | 'disconnected';
 }
 
+export interface Bandmate {
+	userId: string;
+	connectionIdentifier: string;
+	username: string;
+	role: PeerRole;
+}
+
 export type PeerConnectionStatus =
 	| 'idle'
 	| 'host-ready'
@@ -31,6 +38,7 @@ export interface PeerStoreItems {
 	connectionHasBeenEstablished: boolean;
 	connectionStatus: PeerConnectionStatus;
 	connectedPeerCount: number;
+	bandmates: Bandmate[];
 }
 
 /** Peer Store - managing host/guest connections based on peer mode */
@@ -45,7 +53,8 @@ function createPeerStore () {
 		showConnectionDialog: false,
 		connectionHasBeenEstablished: false,
 		connectionStatus: 'idle',
-		connectedPeerCount: 0
+		connectedPeerCount: 0,
+		bandmates: []
 	});
 
 	function updateState(patch: Partial<PeerStoreItems>) {
@@ -69,10 +78,9 @@ function createPeerStore () {
 			orchestrator = inst; 
 		},
         
-        /** TODO: Kick a specific user out of jam */
-        kickMember: () => {
-            // Validate locally if we are the Host Or Peer Role that allows kicking
-            //orchestrator?.sendCommand('KICK_MEMBER', { peerId });
+        kickMember: (bandmate: Bandmate) => {
+			if (bandmate.role === PeerRole.Leader) return;
+			orchestrator?.sendCommand('KICK_MEMBER', bandmate);
         },
 
         /** TODO: Leave the current jam session */

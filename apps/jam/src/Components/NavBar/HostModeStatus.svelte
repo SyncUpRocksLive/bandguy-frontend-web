@@ -1,20 +1,18 @@
 <script lang="ts">
+	import { auth } from '@shared/ui/stores/Auth.svelte';
 	import { LogInfo } from '@shared/services/Logger';
-	import { peerStore } from '@/Stores/PeerStore.svelte';
-	//import { broadcastMessage } from '../../Support/Services/MessageBus';
-	//import { MessageBusActionType } from '../../Types/MessageBus';
+	import { peerStore, type Bandmate } from '@/Stores/PeerStore.svelte';
+	import { PeerOperationMode, PeerRole } from '@/Types/Types';
 
 	let show = $state(false);
+	const visibleBandmates = $derived($peerStore.bandmates.filter((bandmate) =>
+		bandmate.userId !== auth.user?.userId
+		|| bandmate.connectionIdentifier !== $peerStore.peerChannelDetail?.connectionIdentifier
+	));
 
-	function bootFromBand(user: any) {
-		LogInfo(`Kicking User:Instance (${user.username} out of band!)`);
-		// broadcastMessage({
-		// 	data: {
-		// 		type: MessageBusActionType.KICKOUT,
-		// 		userId: user.userId,
-		// 		instance: ''
-		// 	}
-		// });
+	function bootFromBand(bandmate: Bandmate) {
+		LogInfo(`Kicking ${bandmate.username} out of band`);
+		peerStore.kickMember(bandmate);
 		setShow(false);
 	}
 
@@ -40,26 +38,29 @@
 				<button onclick={() => setShow(false)} aria-label="Close">&times;</button>
 			</div>
 			<div class="status-body">
+				<p class="current-user">{auth.user?.userProfileName ?? auth.user?.username ?? 'Unknown user'} {$peerStore.peerRole}</p>
 				<div class="bandmates-section">
 					<strong>Bandmates:</strong>
-					<!-- {#if appState.store.connectedUsers.length > 0}
+					{#if visibleBandmates.length > 0}
 						<ul class="bandmates-list">
-							{#each appState.store.connectedUsers as user (user.userId)}
+							{#each visibleBandmates as bandmate (`${bandmate.userId}:${bandmate.connectionIdentifier}`)}
 								<li class="bandmate-item">
-									{user.username} ({user.role})
-									<button
-										class="kick-button"
-										onclick={() => bootFromBand(user)}
-										aria-label="Kick {user.username} out of band"
-									>
-										Kick out
-									</button>
+									<span>{bandmate.username} ({bandmate.role})</span>
+									{#if $peerStore.peerMode === PeerOperationMode.Host && bandmate.role !== PeerRole.Leader}
+										<button
+											class="kick-button"
+											onclick={() => bootFromBand(bandmate)}
+											aria-label="Kick {bandmate.username} out of band"
+										>
+											Kick out
+										</button>
+									{/if}
 								</li>
 							{/each}
 						</ul>
 					{:else}
 						<p>No bandmates connected</p>
-					{/if} -->
+					{/if}
 				</div>
 			</div>
 		</div>

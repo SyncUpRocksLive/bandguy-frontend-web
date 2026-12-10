@@ -1,5 +1,6 @@
 import { appState } from '@/State.svelte';
-import { peerStore, type PeerStoreItems } from '@/Stores/PeerStore.svelte';
+import { auth } from '@shared/ui/stores/Auth.svelte';
+import { peerStore, type Bandmate, type PeerStoreItems } from '@/Stores/PeerStore.svelte';
 import { syncStore, type SyncStoreItems } from '@/Stores/SyncStore.svelte';
 import { PeerOperationMode, PeerRole, SongPlayStatus, type ISyncUpOrchestrator } from '@/Types/Types';
 import { JamChannels } from '@shared/services/syncuprocks/musician/JamChannels';
@@ -18,6 +19,7 @@ const GUEST_RETRY_DELAY_MS = 8000;
 interface HostPeer {
 	key: string;
 	userId: string;
+	username: string;
 	connectionIdentifier: string;
 	sessionId: string;
 	phase: 'offer-received' | 'applying-offer' | 'creating-answer' | 'sending-answer' | 'connecting' | 'connected' | 'failed';
@@ -44,8 +46,41 @@ interface PlaybackPacket {
 	songPlayStatus: SongPlayStatus;
 }
 
+interface BandRosterPacket {
+	type: 'band-roster';
+	bandmates: Bandmate[];
+}
+
+interface KickPacket {
+	type: 'kick';
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
+}
+
+function parseBandRosterPacket(value: unknown): BandRosterPacket | null {
+	if (!isRecord(value) || value.type !== 'band-roster' || !Array.isArray(value.bandmates)) return null;
+
+	const bandmates: Bandmate[] = [];
+	for (const item of value.bandmates) {
+		if (!isRecord(item)
+			|| typeof item.userId !== 'string'
+			|| typeof item.connectionIdentifier !== 'string'
+			|| typeof item.username !== 'string'
+			|| (item.role !== PeerRole.Leader && item.role !== PeerRole.Player)
+		) {
+			return null;
+		}
+		bandmates.push({
+			userId: item.userId,
+			connectionIdentifier: item.connectionIdentifier,
+			username: item.username,
+			role: item.role
+		});
+	}
+
+	return { type: 'band-roster', bandmates };
 }
 
 function readProperty(value: Record<string, unknown>, name: string): unknown {
@@ -225,7 +260,8 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 					showConnectionDialog: false,
 					connectionHasBeenEstablished: false,
 					connectionStatus: 'idle',
-					connectedPeerCount: 0
+					connectedPeerCount: 0,
+					bandmates: []
 				});
 				return;
 			}
@@ -355,6 +391,7 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 			const peer: HostPeer = {
 				key: peerKey,
 				userId: message.fromUserId,
+				username: message.fromUsername,
 				connectionIdentifier: message.fromUserConnectionIdentifier,
 				sessionId: signal.sessionId,
 				phase: 'offer-received',
@@ -437,9 +474,10 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 			LogInfo(`Host received data channel '${event.channel.label}' from ${peer.key} (session ${peer.sessionId})`, 'SyncUpOrchestrator');
 			peer.dataChannel.onopen = () => {
 				LogInfo(`Host data channel open for ${peer.key} (session ${peer.sessionId})`, 'SyncUpOrchestrator');
+				this.broadcastBandmates();
 				this.broadcastPlaybackToPeer(peer);
 			};
-			peer.dataChannel.onmessage = (messageEvent) => this.handlePlaybackMessage(messageEvent.data);
+			peer.dataChannel.onmessage = (messageEvent) => this.handlePlaybackMessage(messageEvent.data, 'host');
 			peer.dataChannel.onerror = () => LogError(`Host data channel error for peer ${peer.key}`, 'SyncUpOrchestrator');
 			peer.dataChannel.onclose = () => {
 				LogInfo(`Host data channel closed for ${peer.key} (session ${peer.sessionId})`, 'SyncUpOrchestrator');
@@ -452,12 +490,14 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 			if (peer.connection.connectionState === 'connected') {
 				this.setHostPeerPhase(peer, 'connected');
 				this.updateHostPeerCount();
+				this.broadcastBandmates();
 			} else if (peer.connection.connectionState === 'failed' || peer.connection.connectionState === 'closed') {
 				this.setHostPeerPhase(peer, 'failed');
 				this.closeHostPeer(peer);
 			} else if (peer.connection.connectionState === 'connecting' || peer.connection.connectionState === 'disconnected') {
 				this.setHostPeerPhase(peer, 'connecting');
 				this.updateHostPeerCount();
+				this.broadcastBandmates();
 			} else {
 				this.updateHostPeerCount();
 			}
@@ -552,7 +592,7 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 		this.watchPeerConnection(connection, 'Guest', sessionId);
 		LogInfo(`Guest created data channel '${dataChannel.label}' (session ${sessionId})`, 'SyncUpOrchestrator');
 		dataChannel.onopen = () => LogInfo(`Guest data channel open (session ${sessionId})`, 'SyncUpOrchestrator');
-		dataChannel.onmessage = (event) => this.handlePlaybackMessage(event.data);
+		dataChannel.onmessage = (event) => this.handlePlaybackMessage(event.data, 'guest');
 		dataChannel.onerror = () => LogError('Guest data channel error', 'SyncUpOrchestrator');
 		dataChannel.onclose = () => {
 			LogInfo(`Guest data channel closed (session ${sessionId})`, 'SyncUpOrchestrator');
@@ -712,7 +752,7 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 		return `message ${data.type}`;
 	}
 
-	private handlePlaybackMessage(rawData: string | ArrayBuffer | Blob) {
+	private handlePlaybackMessage(rawData: string | ArrayBuffer | Blob, source: 'host' | 'guest') {
 		if (typeof rawData !== 'string') {
 			LogError('Received an unsupported WebRTC playback message', 'SyncUpOrchestrator');
 			return;
@@ -722,13 +762,30 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 		try {
 			parsed = JSON.parse(rawData);
 		} catch (error) {
-			LogError(`Unable to parse WebRTC playback message: ${error}`, 'SyncUpOrchestrator');
+			LogError(`Unable to parse WebRTC data-channel message: ${error}`, 'SyncUpOrchestrator');
 			return;
+		}
+
+		if (source === 'guest' && isRecord(parsed)) {
+			if (parsed.type === 'band-roster') {
+				const roster = parseBandRosterPacket(parsed);
+				if (!roster) {
+					LogError('Received an invalid band roster from host', 'SyncUpOrchestrator');
+					return;
+				}
+				LogInfo(`Received band roster with ${roster.bandmates.length} member(s)`, 'SyncUpOrchestrator');
+				peerStore.updateState({ bandmates: roster.bandmates });
+				return;
+			}
+			if (parsed.type === 'kick') {
+				this.handleGuestKick();
+				return;
+			}
 		}
 
 		const packet = parsePlaybackPacket(parsed);
 		if (!packet) {
-			LogError('Received an invalid WebRTC playback message', 'SyncUpOrchestrator');
+			LogError(`Received an invalid WebRTC ${source} data-channel message`, 'SyncUpOrchestrator');
 			return;
 		}
 
@@ -777,6 +834,62 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 		for (const peer of this.hostPeers.values()) {
 			this.sendPlaybackToPeer(peer, payload);
 		}
+	}
+
+	private broadcastBandmates() {
+		const channel = this.peerState?.peerChannelDetail;
+		if (this.peerState?.peerMode !== PeerOperationMode.Host || !channel) return;
+
+		const bandmates: Bandmate[] = [];
+		const host = auth.user;
+		if (host) {
+			bandmates.push({
+				userId: host.userId,
+				connectionIdentifier: channel.connectionIdentifier,
+				username: host.userProfileName,
+				role: PeerRole.Leader
+			});
+		}
+		for (const peer of this.hostPeers.values()) {
+			if (peer.connection.connectionState !== 'connected' || peer.dataChannel?.readyState !== 'open') continue;
+			bandmates.push({
+				userId: peer.userId,
+				connectionIdentifier: peer.connectionIdentifier,
+				username: peer.username,
+				role: PeerRole.Player
+			});
+		}
+
+		peerStore.updateState({ bandmates });
+		const payload = JSON.stringify({ type: 'band-roster', bandmates } satisfies BandRosterPacket);
+		LogInfo(`Broadcasting band roster with ${bandmates.length} member(s)`, 'SyncUpOrchestrator');
+		for (const peer of this.hostPeers.values()) {
+			this.sendControlPacket(peer, payload);
+		}
+	}
+
+	private sendControlPacket(peer: HostPeer, payload: string) {
+		if (peer.dataChannel?.readyState !== 'open') return;
+		try {
+			peer.dataChannel.send(payload);
+		} catch (error) {
+			LogError(`Failed to send band control message to ${peer.key}: ${error}`, 'SyncUpOrchestrator');
+		}
+	}
+
+	private handleGuestKick() {
+		LogInfo('Host removed this client from the jam', 'SyncUpOrchestrator');
+		this.closeEventStream();
+		this.closeAllPeerConnections();
+		peerStore.updateState({
+			peerChannelDetail: null,
+			webrtcConnected: false,
+			showConnectionDialog: false,
+			connectionHasBeenEstablished: false,
+			connectionStatus: 'idle',
+			connectedPeerCount: 0,
+			bandmates: []
+		});
 	}
 
 	private broadcastPlaybackToPeer(peer: HostPeer) {
@@ -877,6 +990,7 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 		peer.dataChannel?.close();
 		peer.connection.close();
 		this.updateHostPeerCount();
+		this.broadcastBandmates();
 	}
 
 	private closeAllPeerConnections() {
@@ -912,8 +1026,61 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 		return () => this.messageListeners.delete(listener);
 	}
 
-	sendCommand(cmd: string, payload: any): void {
-		LogVerbose(`Ignoring unsupported orchestration command '${cmd}'`, 'SyncUpOrchestrator');
+	sendCommand(cmd: string, payload: unknown): void {
+		if (cmd !== 'KICK_MEMBER') {
+			LogVerbose(`Ignoring unsupported orchestration command '${cmd}'`, 'SyncUpOrchestrator');
+			return;
+		}
+
+		if (this.peerState?.peerMode !== PeerOperationMode.Host || !isRecord(payload)) {
+			LogError('Cannot kick a bandmate unless hosting a jam', 'SyncUpOrchestrator');
+			return;
+		}
+
+		const userId = payload.userId;
+		const connectionIdentifier = payload.connectionIdentifier;
+		if (typeof userId !== 'string' || typeof connectionIdentifier !== 'string') {
+			LogError('Cannot kick a bandmate without user and connection identifiers', 'SyncUpOrchestrator');
+			return;
+		}
+
+		const peer = this.hostPeers.get(`${userId}:${connectionIdentifier}`);
+		if (!peer || peer.dataChannel?.readyState !== 'open') {
+			LogError(`Cannot kick ${userId}: no connected peer was found`, 'SyncUpOrchestrator');
+			return;
+		}
+
+		LogInfo(`Kicking bandmate ${peer.username} (${peer.key})`, 'SyncUpOrchestrator');
+		void this.kickHostPeer(peer);
+	}
+
+	private async kickHostPeer(peer: HostPeer) {
+		const channel = peer.dataChannel;
+		if (!channel || channel.readyState !== 'open') return;
+
+		try {
+			channel.send(JSON.stringify({ type: 'kick' } satisfies KickPacket));
+		} catch (error) {
+			LogError(`Failed to send kick notification to ${peer.key}: ${error}`, 'SyncUpOrchestrator');
+			return;
+		}
+
+		if (channel.bufferedAmount > 0) {
+			await new Promise<void>((resolve) => {
+				let timeout: number | null = null;
+				const finish = () => {
+					if (timeout !== null) window.clearTimeout(timeout);
+					channel.removeEventListener('bufferedamountlow', finish);
+					resolve();
+				};
+				timeout = window.setTimeout(finish, 1500);
+				channel.bufferedAmountLowThreshold = 0;
+				channel.addEventListener('bufferedamountlow', finish, { once: true });
+				if (channel.bufferedAmount === 0) finish();
+			});
+		}
+
+		this.closeHostPeer(peer);
 	}
 
 	disconnect(): void {
@@ -926,7 +1093,8 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 			showConnectionDialog: false,
 			connectionHasBeenEstablished: false,
 			connectionStatus: 'idle',
-			connectedPeerCount: 0
+			connectedPeerCount: 0,
+			bandmates: []
 		});
 	}
 }

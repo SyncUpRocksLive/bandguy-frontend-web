@@ -1,8 +1,15 @@
 <script lang="ts">
+	import { auth } from '@shared/ui/stores/Auth.svelte';
 	import { router } from '@/Router.svelte';
 	import { peerStore } from '@/Stores/PeerStore.svelte';
+	import { PeerRole } from '@/Types/Types';
+	import { appState } from '@/State.svelte';
 
 	let show = $state(false);
+	const visibleBandmates = $derived($peerStore.bandmates.filter((bandmate) =>
+		bandmate.userId !== auth.user?.userId
+		|| bandmate.connectionIdentifier !== appState.connectionIdentifier
+	));
 
 	function leaveChannel() {
 		setShow(false);
@@ -34,19 +41,23 @@
 				<button onclick={() => setShow(false)} aria-label="Close">&times;</button>
 			</div>
 			<div class="status-body">
+				<p class="current-user">{auth.user?.userProfileName ?? auth.user?.username ?? 'Unknown user'} {$peerStore.peerRole}</p>
 				<div class="band-section">
 					<strong>Bandmates:</strong>
-					<!--
-					<ul class="band-list">
-						{#each appState.store.connectedUsers as user (user.userId)}
-							<li class="band-item">
-								{user.username} ({user.role})
-								{#if user.isBandLeader}
-									<span class="leader-badge">Leader</span>
-								{/if}
-							</li>
-						{/each}
-					</ul> -->
+					{#if visibleBandmates.length > 0}
+						<ul class="band-list">
+							{#each visibleBandmates as bandmate (`${bandmate.userId}:${bandmate.connectionIdentifier}`)}
+								<li class="band-item">
+									<span>{bandmate.username} ({bandmate.role})</span>
+									{#if bandmate.role === PeerRole.Leader}
+										<span class="leader-badge">Leader</span>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<p>No bandmates connected</p>
+					{/if}
 					<button
 						class="leave-button"
 						onclick={leaveChannel}
