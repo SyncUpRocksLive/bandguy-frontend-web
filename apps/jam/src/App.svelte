@@ -11,6 +11,7 @@
 	import { queryClient } from "./QueryClient";
 	import { PeerOperationMode } from "./Types/Types";
 	import { onMount } from "svelte";
+	import { get } from "svelte/store";
 	import { appState } from "./State.svelte";
 	import { orchestrator } from "./Support/Services/SyncUpOrchestrator";
 
@@ -23,11 +24,16 @@
 
 	$effect(() => {
 		// Based on route params - ensure our peerStore reflects proper config
-		if (router.route.area.startsWith("Host")) {
+		const routeArea = router.route.area;
+		if (routeArea === "HostSetView" && !get(peerStore).peerChannelDetail) {
+			router.replace("HostSets");
+		}
+
+		if (routeArea.startsWith("Host")) {
 			peerStore.updateState({ peerMode: PeerOperationMode.Host });
-		} else if (router.route.area.startsWith("Solo")) {
+		} else if (routeArea.startsWith("Solo")) {
 			peerStore.updateState({ peerMode: PeerOperationMode.Solo });
-		} else if (router.route.area.startsWith("Guest")) {
+		} else if (routeArea.startsWith("Guest")) {
 			peerStore.updateState({ peerMode: PeerOperationMode.Guest });
 		} else {
 			peerStore.updateState({ peerMode: PeerOperationMode.None });

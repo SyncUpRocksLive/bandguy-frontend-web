@@ -114,6 +114,7 @@
 				<!-- TODO: this will not work if page is reloaded on current page. Need to check current route -->
 				{#if $peerStore.peerMode !== PeerOperationMode.None}
 					<a href="#/" onclick={(e) => { 
+						e.preventDefault();
 						router.back();
 						closeMenu(); 
 					}}>&lt; BACK</a>
