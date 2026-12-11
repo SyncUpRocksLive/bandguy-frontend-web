@@ -30,7 +30,7 @@
 
 			song = {
 				id: 0,
-				musicianId: '',
+				musicianId: 0,
 				createdAtMsUtc: Date.now(),
 				name: 'Untitled',
 				durationMilliseconds: 60 * 1000, // Default to 1 minute

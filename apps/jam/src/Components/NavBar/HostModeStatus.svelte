@@ -1,20 +1,18 @@
 <script lang="ts">
+	import { auth } from '@shared/ui/stores/Auth.svelte';
 	import { LogInfo } from '@shared/services/Logger';
-	import { peerStore } from '@/Stores/PeerStore.svelte';
-	//import { broadcastMessage } from '../../Support/Services/MessageBus';
-	//import { MessageBusActionType } from '../../Types/MessageBus';
+	import { peerStore, type Bandmate } from '@/Stores/PeerStore.svelte';
+	import { PeerOperationMode, PeerRole } from '@/Types/Types';
 
 	let show = $state(false);
+	const visibleBandmates = $derived($peerStore.bandmates.filter((bandmate) =>
+		bandmate.userId !== auth.user?.userId
+		|| bandmate.connectionIdentifier !== $peerStore.peerChannelDetail?.connectionIdentifier
+	));
 
-	function bootFromBand(user: any) {
-		LogInfo(`Kicking User:Instance (${user.username} out of band!)`);
-		// broadcastMessage({
-		// 	data: {
-		// 		type: MessageBusActionType.KICKOUT,
-		// 		userId: user.userId,
-		// 		instance: ''
-		// 	}
-		// });
+	function bootFromBand(bandmate: Bandmate) {
+		LogInfo(`Kicking ${bandmate.username} out of band`);
+		peerStore.kickMember(bandmate);
 		setShow(false);
 	}
 
@@ -29,40 +27,40 @@
 	title="Host Status"
 	aria-label="Host status menu"
 >
-	🎸
+	🎸H
 </button>
 
 {#if show}
 	<div class="status-overlay" onclick={() => setShow(false)} onkeydown={(e) => { if (e.key === 'Escape') setShow(false); }} role="dialog" aria-modal="true" tabindex="-1">
 		<div class="status-popover" onclick={(e) => e.stopPropagation()}>
 			<div class="status-header">
-				<h4>Jam Name {$peerStore.peerChannelDetail?.friendlyName ?? ''}</h4>
+				<h4>{$peerStore.peerChannelDetail?.friendlyName ?? '--'} - Code: {$peerStore.peerChannelDetail?.code ?? '--'}</h4>
 				<button onclick={() => setShow(false)} aria-label="Close">&times;</button>
 			</div>
 			<div class="status-body">
-				<div class="bandmates-section">
-					<strong>Master: </strong> {$peerStore.peerChannelDetail?.hostUser ?? ''}
-				</div>
+				<p class="current-user">{auth.user?.userProfileName ?? auth.user?.username ?? 'Unknown user'} {$peerStore.peerRole}</p>
 				<div class="bandmates-section">
 					<strong>Bandmates:</strong>
-					<!-- {#if appState.store.connectedUsers.length > 0}
+					{#if visibleBandmates.length > 0}
 						<ul class="bandmates-list">
-							{#each appState.store.connectedUsers as user (user.userId)}
+							{#each visibleBandmates as bandmate (`${bandmate.userId}:${bandmate.connectionIdentifier}`)}
 								<li class="bandmate-item">
-									{user.username} ({user.role})
-									<button
-										class="kick-button"
-										onclick={() => bootFromBand(user)}
-										aria-label="Kick {user.username} out of band"
-									>
-										Kick out
-									</button>
+									<span>{bandmate.username} ({bandmate.role})</span>
+									{#if $peerStore.peerMode === PeerOperationMode.Host && bandmate.role !== PeerRole.Leader}
+										<button
+											class="kick-button"
+											onclick={() => bootFromBand(bandmate)}
+											aria-label="Kick {bandmate.username} out of band"
+										>
+											Kick out
+										</button>
+									{/if}
 								</li>
 							{/each}
 						</ul>
 					{:else}
 						<p>No bandmates connected</p>
-					{/if} -->
+					{/if}
 				</div>
 			</div>
 		</div>
@@ -91,7 +89,7 @@
 		left: 0;
 		width: 100%;
 		height: 100%;
-		background-color: rgba(0, 0, 0, 0.5);
+		background-color: rgba(4, 0, 36, 0.463);
 		display: flex;
 		justify-content: center;
 		align-items: center;
@@ -99,7 +97,7 @@
 	}
 
 	.status-popover {
-		background: white;
+		background: rgb(74, 68, 150);
 		border-radius: 0.5rem;
 		max-width: 400px;
 		width: 90%;
@@ -112,7 +110,6 @@
 		align-items: center;
 		padding: 1rem;
 		border-bottom: 1px solid #dee2e6;
-		background-color: #f8f9fa;
 		border-radius: 0.5rem 0.5rem 0 0;
 	}
 

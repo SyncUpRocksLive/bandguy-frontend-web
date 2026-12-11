@@ -8,9 +8,10 @@
 
 	interface Props {
 		song: Song;
+		readOnly?: boolean;
 	}
 
-	let { song }: Props = $props();
+	let { song, readOnly = false }: Props = $props();
 
 	function restart() {
 		syncStore.updateState({ playbackTimeMilliseconds: 0 });
@@ -18,40 +19,40 @@
 </script>
 
 <div class="song-view">
-	<div class="player-controls">
-		<button
-			onclick={() => restart()}
-			title="Restart"
-			class="control-button"
-			disabled={!$syncStore.currentSong}
-		>
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				width="24"
-				height="24"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2.5"
-				stroke-linecap="round"
-				stroke-linejoin="round"
+	{#if !readOnly}
+		<div class="player-controls">
+			<button
+				onclick={() => restart()}
+				title="Restart"
+				class="control-button"
+				disabled={!$syncStore.currentSong}
 			>
-				<!-- Circular path starts at 3.6 9 (slightly shifted) to create a gap -->
-				<path d="M3.6 9a9 9 0 1 1-1.28 7.35" />
-				<!-- Arrow head at the top-left -->
-				<path d="M3 3v6h6" />
-			</svg>
-		</button>
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					width="24"
+					height="24"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.5"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M3.6 9a9 9 0 1 1-1.28 7.35" />
+					<path d="M3 3v6h6" />
+				</svg>
+			</button>
 
-		<input
-			type="range"
-			min="0"
-			step="0"
-			max={song.durationMilliseconds}
-			bind:value={$syncStore.playbackTimeMilliseconds}
-			class="seek-bar"
-		/>
-	</div>
+			<input
+				type="range"
+				min="0"
+				step="0"
+				max={song.durationMilliseconds}
+				bind:value={$syncStore.playbackTimeMilliseconds}
+				class="seek-bar"
+			/>
+		</div>
+	{/if}
 
 	{#if $syncStore.currentSong && $syncStore.currentSongTracks}
 		{#each $syncStore.currentSongTracks as track}

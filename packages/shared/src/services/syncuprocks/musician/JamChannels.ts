@@ -1,26 +1,52 @@
-import { ApiResponseBase } from "@shared/services/syncuprocks/Types";
+import type { ApiResponseBase } from "@shared/services/syncuprocks/Types";
 
 export interface JamChannelDetail {
 	hostUser: string;
+	hostUserName: string;
+	connectionIdentifier: string;
 	identifier: string;
 	friendlyName: string;
 	timestamp: number;
+	code: string;
+}
+
+export interface JamChannelDetailCreate {
+	connectionIdentifier: string;
+	friendlyName: string;
+	code: string;
+}
+
+export interface JamChannelDetailJoin {
+	identifier: string;
+	code: string;
+	connectionIdentifier: string;
 }
 
 export class JamChannels {
 	static async getChannelList() {
-		const data = await fetch(`/api/legacy/channel`, { method: "GET", headers: { "Content-Type": "application/json" }});
+		const data = await fetch(`/api/musician/jam/channel`, { method: "GET", headers: { "Content-Type": "application/json" }});
 		const json: ApiResponseBase<JamChannelDetail[]> = await data.json()
 		return json.data!;
 	}
 
-	static async createChannel(detail: JamChannelDetail) {
-		const data = await fetch(`/api/legacy/channel/create`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(detail)});
+	static async createChannel(create: JamChannelDetailCreate) {
+		const data = await fetch(`/api/musician/jam/channel/create`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(create)});
 		const response: ApiResponseBase<JamChannelDetail> = await data.json()
-		return response.data;
+		return response;
 	}
 
-	static async deleteChannel(detail: JamChannelDetail) {
-		await fetch(`/api/legacy/channel/delete/${detail.identifier}`, { method: "DELETE", headers: { "Content-Type": "application/json" } });
+	static async joinChannel(join: JamChannelDetailJoin) {
+		const data = await fetch(`/api/musician/jam/channel/join/${join.identifier}/${join.code}/${join.connectionIdentifier}`, { method: "POST", headers: { "Content-Type": "application/json" }});
+		const response: ApiResponseBase<JamChannelDetail> = await data.json()
+		return response;
+	}
+
+	static openEventStream(join: JamChannelDetailJoin) {
+		const url = `/api/musician/jam/channel/join/${encodeURIComponent(join.identifier)}/${encodeURIComponent(join.code)}/${encodeURIComponent(join.connectionIdentifier)}/events`;
+		return new EventSource(url);
+	}
+
+	static async deleteChannel(identifier: string) {
+		await fetch(`/api/musician/jam/channel/delete/${identifier}`, { method: "DELETE", headers: { "Content-Type": "application/json" } });
 	}
 }

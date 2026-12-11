@@ -1,30 +1,41 @@
-import { ApiResponseBase } from '@shared/services/syncuprocks/Types';
-import { Message, MessageData } from './MessageTypes';
-import { getUnixTime } from 'date-fns'
-import { LogError, LogInfo, LogObject } from '@shared/services/Logger';
+import { MessageDataType, type MessageData } from './MessageTypes';
+import { getUnixTime } from 'date-fns';
+import { LogError, LogInfo } from '@shared/services/Logger';
 
 export class Messages {
-	static async getMessages() {
-		const data = await fetch(`/api/legacy/message/read`, { method: "POST", headers: { "Content-Type": "application/json" }});
-		const response: ApiResponseBase<Message[]> = await data.json()
-		if (response.success)
-			return response.data!;
+	static async sendMessage(fromUserConnectionIdentifier: string, channelIdentifier: string, toUserId: string, toUserConnectionIdentifier: string, data: MessageData) {
+		const summary = data.type === MessageDataType.RTCSessionDescription
+			? `SDP ${data.value.description.type} (session ${data.value.sessionId})`
+			: data.type === MessageDataType.RTCIceCandidate
+				? `ICE candidate (session ${data.value.sessionId})`
+				: `message ${data.type}`;
+		const context = 'Messages::sendMessage()';
+		LogInfo(
+			`Sending ${summary} from connection ${fromUserConnectionIdentifier} to ${toUserId} / ${toUserConnectionIdentifier} in channel ${channelIdentifier}`,
+			context
+		);
 
-		LogError(`Failed to get messages: ${response.errorMessage}`);
-		return []
-	}
+		try {
+			const response = await fetch(`/api/musician/jam/message/send/${encodeURIComponent(channelIdentifier)}`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					fromUserConnectionIdentifier: fromUserConnectionIdentifier,
+					toUserId: toUserId,
+					toUserConnectionIdentifier: toUserConnectionIdentifier,
+					sentUtc: getUnixTime(new Date()),
+					messageData: data
+				})
+			});
 
-	static async sendMessage(toUserId:string, data: MessageData) {
-		const msg: Message = {
-			toUserId: toUserId,
-			// Backend will populate - ensuring we cannot lie about who we are
-			fromUserId: '00000000-0000-0000-0000-000000000000',
-			fromUsername: '',
-			sentUtc: getUnixTime(new Date()),
-			messageData: data
-		};
+			if (!response.ok) {
+				throw new Error(`Sending jam message failed with HTTP ${response.status}`);
+			}
 
-		LogInfo(`Trying to connect: ${JSON.stringify(msg)}`)
-		await fetch(`/api/legacy/message/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(msg)});
+			LogInfo(`Sent ${summary} to ${toUserId} / ${toUserConnectionIdentifier}`, context);
+		} catch (error) {
+			LogError(`Failed to send ${summary} to ${toUserId} / ${toUserConnectionIdentifier}: ${error}`, context);
+			throw error;
+		}
 	}
 }

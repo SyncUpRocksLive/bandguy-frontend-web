@@ -8,11 +8,37 @@ export interface JamChannelConnectionDetail extends JamChannelDetail {
 	status: 'connected' | 'pending' | 'disconnected';
 }
 
+export interface Bandmate {
+	userId: string;
+	connectionIdentifier: string;
+	username: string;
+	role: PeerRole;
+}
+
+export type PeerConnectionStatus =
+	| 'idle'
+	| 'host-ready'
+	| 'finding-host'
+	| 'getting-sdp'
+	| 'connecting'
+	| 'online'
+	| 'waiting-for-host'
+	| 'reconnecting'
+	| 'failed';
+
 export interface PeerStoreItems {
 	/** Current connection mode */
 	peerMode: PeerOperationMode;
 	peerRole: PeerRole;
 	peerChannelDetail: JamChannelConnectionDetail | null;
+	/** Guest flag: true closes SSE while WebRTC is healthy; false opens/reopens it. */
+	webrtcConnected: boolean;
+	/** True only until the first guest WebRTC connection succeeds or is cancelled. */
+	showConnectionDialog: boolean;
+	connectionHasBeenEstablished: boolean;
+	connectionStatus: PeerConnectionStatus;
+	connectedPeerCount: number;
+	bandmates: Bandmate[];
 }
 
 /** Peer Store - managing host/guest connections based on peer mode */
@@ -22,7 +48,13 @@ function createPeerStore () {
 	const { subscribe, update } = writable<PeerStoreItems>({
 		peerMode: PeerOperationMode.None,
 		peerRole: PeerRole.Player,
-		peerChannelDetail: null
+		peerChannelDetail: null,
+		webrtcConnected: false,
+		showConnectionDialog: false,
+		connectionHasBeenEstablished: false,
+		connectionStatus: 'idle',
+		connectedPeerCount: 0,
+		bandmates: []
 	});
 
 	function updateState(patch: Partial<PeerStoreItems>) {
@@ -46,10 +78,9 @@ function createPeerStore () {
 			orchestrator = inst; 
 		},
         
-        /** TODO: Kick a specific user out of jam */
-        kickMember: () => {
-            // Validate locally if we are the Host Or Peer Role that allows kicking
-            //orchestrator?.sendCommand('KICK_MEMBER', { peerId });
+        kickMember: (bandmate: Bandmate) => {
+			if (bandmate.role === PeerRole.Leader) return;
+			orchestrator?.sendCommand('KICK_MEMBER', bandmate);
         },
 
         /** TODO: Leave the current jam session */

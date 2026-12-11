@@ -227,8 +227,8 @@
 				<p class="hint">Drag songs on the right to reorder the set. Add available songs from the left.</p>
 			{/if}
 			<div class="header-buttons">
-				<button class="control-btn" on:click={saveSet} disabled={!hasChanges}>Save</button>
-				<button class="control-btn cancel-btn" on:click={() => router.back('Setlists')}>Cancel</button>
+				<button class="control-btn" onclick={saveSet} disabled={!hasChanges}>Save</button>
+				<button class="control-btn cancel-btn" onclick={() => router.back('Setlists')}>Cancel</button>
 			</div>
 		</div>
 	</div>
@@ -259,7 +259,7 @@
 									<span class="song-title">{song.name}</span>
 									<span class="song-meta">{song.setOrder ? `Order ${song.setOrder}` : 'Not in set'}{song.durationMs ? ` • ${msToHMS(song.durationMs)}` : ''}</span>
 								</div>
-								<button type="button" class="btn btn-small btn-add" on:click={() => addSong(song)}>
+								<button type="button" class="btn btn-small btn-add" onclick={() => addSong(song)}>
 									Add
 								</button>
 							</li>
@@ -278,22 +278,22 @@
 					<span class="panel-count">{setSongs.length} song{setSongs.length === 1 ? '' : 's'}</span>
 				</div>
 				{#if setSongs.length > 0}
-					<ul class="song-list" on:dragover|preventDefault>
+					<ul class="song-list" ondragover={(event) => event.preventDefault()}>
 						{#each setSongs as song, index (song.id)}
 							<li
 								class="song-row right-row {dragOverSongId === song.id ? `drag-over drag-${dragPosition}` : ''}"
 								draggable="true"
-								on:dragstart={(event) => dragStart(event, song.id)}
-								on:dragend={dragEnd}
-								on:dragover|preventDefault={(event) => dragOver(event, song.id)}
-								on:drop={(event) => dropOnSong(event, song.id)}
+								ondragstart={(event) => dragStart(event, song.id)}
+								ondragend={dragEnd}
+								ondragover={(event) => dragOver(event, song.id)}
+								ondrop={(event) => dropOnSong(event, song.id)}
 							>
 								<div class="song-drag-handle">☰</div>
 								<div class="song-details">
 									<span class="song-title">{song.name}</span>
 									<span class="song-meta">Order {index + 1}{song.durationMs ? ` • ${msToHMS(song.durationMs)}` : ''}</span>
 								</div>
-								<button type="button" class="btn btn-small btn-remove" on:click={() => removeSong(song)}>
+								<button type="button" class="btn btn-small btn-remove" onclick={() => removeSong(song)}>
 									🗑️
 								</button>
 							</li>

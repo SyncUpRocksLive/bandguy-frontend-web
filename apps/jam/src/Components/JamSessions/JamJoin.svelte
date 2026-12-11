@@ -1,28 +1,54 @@
 <script lang="ts">
-	import { createQuery } from '@tanstack/svelte-query';
+	import { createMutation, createQuery } from '@tanstack/svelte-query';
 	import { auth } from "@shared/ui/stores/Auth.svelte";
 	import { JamChannels, type JamChannelDetail } from '@shared/services/syncuprocks/musician/JamChannels';
-	import { LogInfo, LogObject } from '@shared/services/Logger';
+	import { LogInfo, LogObject, LogError } from '@shared/services/Logger';
 	import { peerStore } from '@/Stores/PeerStore.svelte';
+	import { PeerOperationMode, PeerRole } from '@/Types/Types';
+	import { appState } from '@/State.svelte';
 
-	let joinCode = $state('1234');
-	let showJoinCodeInput = $state(false);
+	let joinCode = $state('');
+	let toast = $state('');
+	let jamChannelSelected = $state(null as JamChannelDetail | null);
+
+	function showToast(message: string) {
+		toast = message;
+
+		setTimeout(() => {
+			toast = '';
+		}, 3000);
+	}
+
+	let channelsByHost = $derived.by(() => {
+		const groups = new Map<string, JamChannelDetail[]>();
+
+		// TODO: Clean this up. Our songs must be at top
+		for (const channel of channelsQuery.data ?? []) {
+			const hostChannels = groups.get(channel.hostUserName) ?? [];
+			hostChannels.push(channel);
+
+			if (channel.hostUser === auth.user?.userId) {
+				// Move the current user's channels to the top of the list
+				groups.delete(channel.hostUserName);
+				groups.set(channel.hostUserName, hostChannels);
+				continue;
+			}
+
+			groups.set(channel.hostUserName, hostChannels);
+		}
+
+		return Array.from(groups, ([hostUserName, channels]) => ({ hostUserName, channels }));
+	});
 
 	// Query for available channels
 	const channelsQuery = createQuery(() => ({
-		queryKey: ['channel.list'],
+		queryKey: ['channel.list.join'],
 		queryFn: async () => {
-			// TODO: Refactor this to use same type of response as Api
 			LogInfo('Fetching channel list...', 'JamJoin');
 			const allChannels = await JamChannels.getChannelList();
 			LogObject('info', 'JamJoin - Channel List', allChannels);
 
-			// Ignore our own channels
-			const otherChannels = allChannels
-				.filter((k) => k.hostUser !== auth.user?.userId)
-				.sort((a, b) => a.timestamp - b.timestamp);
-
-			return otherChannels;
+			return allChannels;
 		},
 		refetchInterval: 5000,
 		refetchOnMount: false,
@@ -30,30 +56,74 @@
 		enabled: !!auth.user,
 	}));
 
-	function joinChannel(channel: JamChannelDetail) {
-		console.log(`Joining channel: ${channel.friendlyName}`);
-		peerStore.updateState({
-			peerChannelDetail: {
-			hostUser: channel.hostUser,
-			identifier: channel.identifier,
-			friendlyName: channel.friendlyName,
-			timestamp: channel.timestamp,
-			status: 'pending'
-		}});
-	}
+	const mutationJoinChannel = createMutation(() => ({
+		mutationFn: async () => {
+			return await JamChannels.joinChannel({
+				identifier: jamChannelSelected!.identifier,
+				code: joinCode,
+				connectionIdentifier: appState.connectionIdentifier
+			});
+		},
+
+		onSuccess: (data) => {
+			if (!data.success || !data.data) {
+				showToast(`Failed to join channel: ${data.errorMessage ?? 'Unknown error'}`);
+				return;
+			}
+
+			const joinedChannel = data.data;
+			if (!joinedChannel.connectionIdentifier) {
+				LogError('Join response did not include the host connection identifier', 'JoinJam');
+				showToast('Could not connect to the host. Please try again.');
+				return;
+			}
+
+			LogInfo(`Channel Joined`, 'JoinJam');
+			peerStore.updateState({
+				peerChannelDetail: {
+					hostUser: joinedChannel.hostUser,
+					hostUserName: joinedChannel.hostUserName,
+					connectionIdentifier: joinedChannel.connectionIdentifier,
+					identifier: joinedChannel.identifier,
+					friendlyName: joinedChannel.friendlyName,
+					timestamp: joinedChannel.timestamp,
+					code: joinedChannel.code,
+					status: 'pending'
+				},
+				peerRole: PeerRole.Player,
+				peerMode: PeerOperationMode.Guest,
+				webrtcConnected: false,
+				showConnectionDialog: true,
+				connectionHasBeenEstablished: false,
+				connectionStatus: 'finding-host'
+			});
+		},
+		onError: (err) => {
+			LogError(`Failed to join channel: ${err}`, 'JoinJam');
+			showToast(`Error trying to join channel: ${err}`);
+		}
+	}));
 
 	function joinWithCode() {
-		if (!joinCode.trim()) return;
-		console.log(`Joining with code: ${joinCode}`);
-		// TODO: Implement join by code logic
-		joinCode = '';
-		showJoinCodeInput = false;
+		if (!jamChannelSelected) {
+			showToast('Please select a jam room to join');
+			return;
+		}
+
+		if (!joinCode.trim()) {
+			showToast('Please enter a valid join code');
+			return;
+		}
+
+		LogInfo(`Joining channel ${jamChannelSelected?.friendlyName} with code: ${joinCode}`);
+		
+		mutationJoinChannel.mutate();
 	}
 </script>
 
 <div class="band-join-container">
 	<div class="band-header">
-		<p class="band-title">Band List</p>
+		<p class="band-title">Select Jam</p>
 	</div>
 
 	<div class="band-content">
@@ -64,39 +134,64 @@
 		{:else if channelsQuery.data && channelsQuery.data.length === 0}
 			<p class="status-text">No jam rooms available</p>
 		{:else}
-			<ul class="channel-list">
-				{#each channelsQuery.data as channel (channel.identifier)}
-					<li class="channel-item">
-						<button 
-							class="join-button"
-							onclick={() => joinChannel(channel)}
-							title={`Join ${channel.friendlyName}`}
-							
-						>
-							Join Band: <strong>{channel.friendlyName}</strong>
-						</button>
-					</li>
+			<div class="channel-groups">
+				{#each channelsByHost as group (group.hostUserName)}
+					<section class="channel-group">
+						<h2 class="host-heading">{group.hostUserName}</h2>
+						<ul class="channel-list">
+							{#each group.channels as channel (channel.identifier)}
+								<li class="channel-item">
+									<button 
+										class="join-button"
+										class:selected={jamChannelSelected?.identifier === channel.identifier}
+										onclick={() => jamChannelSelected = channel}
+										title={`Join ${channel.friendlyName}`}
+									>
+										<strong>{channel.friendlyName}</strong>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</section>
 				{/each}
-			</ul>
+			</div>
 		{/if}
 
 		<div class="code-input-section">
-			<input
-				type="text"
-				placeholder="Enter join code"
-				bind:value={joinCode}
-				onkeydown={(e) => {
-					if (e.key === 'Enter') joinWithCode();
-					if (e.key === 'Escape') showJoinCodeInput = false;
-				}}
-				class="code-input"
-			/>
-			<button onclick={joinWithCode} class="code-submit">
-				Join
-			</button>
+			{#if jamChannelSelected}
+				<input
+					type="text"
+					placeholder={`Enter ${jamChannelSelected?.friendlyName} code `}
+					value={joinCode}
+					autocapitalize="characters"
+					oninput={(event) => {
+						const input = event.currentTarget;
+						const cursor = input.selectionStart ?? input.value.length;
+						const sanitized = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+						const sanitizedCursor = input.value.slice(0, cursor).toUpperCase().replace(/[^A-Z0-9]/g, '').length;
+
+						input.value = sanitized;
+						input.setSelectionRange(sanitizedCursor, sanitizedCursor);
+						joinCode = sanitized;
+					}}
+					onkeydown={(e) => {
+						if (e.key === 'Enter') joinWithCode();
+					}}
+					class="code-input"
+				/>
+				<button onclick={joinWithCode} class="code-submit">
+					Join
+				</button>
+			{/if}
 		</div>
 	</div>
 </div>
+
+{#if toast}
+<div class="toast">
+    ⚠ {toast}
+</div>
+{/if}
 
 <style>
 	.band-join-container {
@@ -150,6 +245,24 @@
 		gap: 0.5rem;
 	}
 
+	.channel-groups {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.channel-group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.host-heading {
+		margin: 0;
+		font-size: 0.9rem;
+		font-weight: 600;
+	}
+
 	.channel-item {
 		width: 100%;
 	}
@@ -170,8 +283,8 @@
 		background: #0056b3;
 	}
 
-	.join-button:active {
-		background: #003d82;
+	.join-button.selected {
+		background: #7bc126;
 	}
 
 	.code-input-section {
@@ -214,5 +327,23 @@
 
 	.code-submit:hover {
 		background: #218838;
+	}
+
+	.toast {
+		position: fixed;
+		bottom: 20px;
+		left: 50%;
+		transform: translateX(-50%);
+
+		background: #333;
+		color: white;
+
+		padding: .75rem 1.25rem;
+
+		border-radius: .5rem;
+
+		box-shadow: 0 4px 12px rgba(0,0,0,.35);
+
+		z-index: 1000;
 	}
 </style>
