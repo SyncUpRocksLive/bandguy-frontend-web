@@ -99,11 +99,11 @@
 	}
 
 	.header-bar {
-		min-height: 48px;
+		min-height: 44px;
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		padding: 4px 10px;
+		padding: 2px 8px;
 		border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 		background: rgba(40, 40, 40, 0.95);
 		color: #f0f0f0;
@@ -166,6 +166,14 @@
 		align-items: center;
 		justify-content: flex-end;
 		gap: 8px;
+		margin-left: auto;
+	}
+
+	.header-actions :global(.config-button),
+	.header-actions :global(.status-button),
+	.header-actions :global(.profile-button) {
+		padding: 0.375rem;
+		line-height: 1;
 	}
 
 	.menu-backdrop {
@@ -248,7 +256,7 @@
 		.header-bar {
 			flex-wrap: wrap;
 			gap: 6px;
-			padding-inline: 8px;
+			padding-inline: 6px;
 		}
 
 		.header-center {
