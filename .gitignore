@@ -3,6 +3,7 @@ public/mixingroom/
 public/profile/
 public/song_editor/
 public/**
+!public/styles.css
 
 *.lrc
 *.mp3
