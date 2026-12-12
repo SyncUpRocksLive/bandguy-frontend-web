@@ -37,6 +37,16 @@ export const HostWaiting: Story = {
 		await userEvent.click(await canvas.findByRole('button', { name: 'Host status menu' }));
 		await expect(canvas.getByText('P C Leader')).toBeInTheDocument();
 		await expect(canvas.getByText('No bandmates connected')).toBeInTheDocument();
+		await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
+
+		await userEvent.click(canvas.getByRole('button', { name: 'Open navigation menu' }));
+		const navigation = await canvas.findByRole('navigation', { name: 'Main navigation' });
+		await expect(navigation).toHaveTextContent('JAM ROOM');
+		await expect(navigation).toHaveTextContent('MIXING ROOM');
+		await expect(navigation).toHaveTextContent('< BACK');
+
+		await userEvent.click(canvas.getByRole('button', { name: 'Close navigation drawer' }));
+		await expect(canvas.getByRole('button', { name: 'Open navigation menu' })).toHaveAttribute('aria-expanded', 'false');
 	}
 };
 

@@ -1,20 +1,15 @@
 <script lang="ts">
+	import SharedAppHeader from "@shared/ui/components/SharedAppHeader.svelte";
+	import type { HeaderNavigationItem } from "@shared/ui/components/HeaderNavigation";
 	import { router } from "@/Router.svelte";
+
+	const navigation: HeaderNavigationItem[] = [
+		{ label: "MIXING ROOM", ...router.linkTo("Home") },
+		{ label: "SONG LIBRARY", ...router.linkTo("SongLibrary") },
+		{ label: "SETLISTS", ...router.linkTo("Setlists") },
+		{ label: "NOTES", ...router.linkTo("Notes") },
+		{ label: "JAM", href: "/jam" }
+	];
 </script>
 
-<header id="header">
-	<!-- TODO: Change this to navigation for mixing room - to update sstate -->
-	<nav>
-		<a href="/">Home</a>
-		<a {...router.linkTo("Home")} href="/mixingroom">Mixing Room</a>
-		<a href="/jam">Jam</a>
-	</nav>
-
-	<!-- TODO - Add a user profile section here with login/logout and settings -->
-</header>
-
-<style>
-	header {
-		grid-area: header;
-	}
-</style>
+<SharedAppHeader {navigation} />

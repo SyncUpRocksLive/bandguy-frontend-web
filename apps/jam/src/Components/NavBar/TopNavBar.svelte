@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { slide } from 'svelte/transition';
 	import { auth } from "@shared/ui/stores/Auth.svelte";
+	import SharedAppHeader from "@shared/ui/components/SharedAppHeader.svelte";
+	import type { HeaderNavigationItem } from "@shared/ui/components/HeaderNavigation";
 	import { router } from '@/Router.svelte';
 	import { syncStore } from '@/Stores/SyncStore.svelte';
 	import { peerStore } from "@/Stores/PeerStore.svelte"
@@ -11,12 +12,6 @@
 	import UserProfile from './UserProfile.svelte';
 	import TopNavBadge from './TopNavBadge.svelte';
 	import FullscreenMode from './FullscreenMode.svelte';
-
-	let isMenuOpen = $state(false); // Toggle state
-
-    function closeMenu() {
-        isMenuOpen = false;
-    }
 
 	let connectionLabel = $derived.by(() => {
 		if ($peerStore.peerMode === PeerOperationMode.Host) {
@@ -37,31 +32,42 @@
 		}
 	});
 
+	const navigation = $derived.by(() => {
+		const homeLink = router.linkTo('Home');
+		const items: HeaderNavigationItem[] = [
+			{ label: 'JAM', href: homeLink.href, onclick: homeLink.onclick },
+			{ label: 'MIXING ROOM', href: '/mixingroom' }
+		];
+
+		if ($peerStore.peerMode !== PeerOperationMode.None) {
+			items.push({
+				label: '< BACK',
+				href: '#',
+				onclick: (event) => {
+					event.preventDefault();
+					router.back();
+				}
+			});
+		}
+
+		return items;
+	});
+
 	function cancelConnection() {
 		peerStore.leaveJam();
 		router.replace('Guest');
 	}
-
-	// TODO: Handle click out and ESC and timeout close
-
 </script>
 
 {#if auth.user}
-	<header>
-		<div class="nav-container">
-            <!-- Hamburger Toggle -->
-            <button class="hamburger" onclick={() => isMenuOpen = !isMenuOpen} aria-label="Toggle Menu">
-                <div class="bar" class:open={isMenuOpen}></div>
-                <div class="bar" class:open={isMenuOpen}></div>
-                <div class="bar" class:open={isMenuOpen}></div>
-            </button>
-
+	<SharedAppHeader {navigation}>
+		{#snippet center()}
 			{#if $syncStore.songPlayStatus !== SongPlayStatus.Stop}
 				<TopNavBadge />
 			{/if}
+		{/snippet}
 
-			<!-- Right Side Actions (Status/Profile always visible) -->
-            <div class="actions">
+		{#snippet actions()}
 				{#if $peerStore.peerChannelDetail}
 					<span
 						class="connection-status"
@@ -77,77 +83,30 @@
 						<GuestModeStatus />
 					{/if}
 				{/if}
-
-                <Configuration />
-                
+				<Configuration />
 				<FullscreenMode />
-            </div>
-		</div>
+		{/snippet}
 
-		{#if $peerStore.showConnectionDialog && $peerStore.peerChannelDetail}
-			<div class="connection-overlay" role="presentation">
-				<div class="connection-dialog" role="dialog" aria-modal="true" aria-labelledby="connection-title" tabindex="-1">
-					<h2 id="connection-title">Connecting to {$peerStore.peerChannelDetail.friendlyName}</h2>
-					<p class="connection-step" aria-live="polite">{connectionLabel}</p>
-					{#if $peerStore.connectionStatus === 'waiting-for-host'}
+		{#snippet profile()}
+			<UserProfile />
+		{/snippet}
+	</SharedAppHeader>
+
+	{#if $peerStore.showConnectionDialog && $peerStore.peerChannelDetail}
+		<div class="connection-overlay" role="presentation">
+			<div class="connection-dialog" role="dialog" aria-modal="true" aria-labelledby="connection-title" tabindex="-1">
+				<h2 id="connection-title">Connecting to {$peerStore.peerChannelDetail.friendlyName}</h2>
+				<p class="connection-step" aria-live="polite">{connectionLabel}</p>
+				{#if $peerStore.connectionStatus === 'waiting-for-host'}
 						<p class="connection-help">The host is not available yet. We’ll keep trying.</p>
-					{/if}
-					<button class="cancel-connection" onclick={cancelConnection}>Cancel</button>
-				</div>
-			</div>
-		{/if}
-
-		<!-- Mobile/Popup Menu Drawer -->
-        {#if isMenuOpen}
-            <nav class="mobile-menu" transition:slide={{ duration: 250 }}>
-				<div style="border-bottom: 1px solid #333; padding: 10px 20px; color: #f0f0f0;">
-					<UserProfile />
-				</div>
-                
-                <a href="#/" onclick={(e) => { 
-					router.linkTo('Home').onclick(e); 
-					closeMenu(); 
-				}}>JAM ROOM</a>
-
-				<a href="/mixingroom" onclick={closeMenu}>MIXING ROOM</a>
-
-				<!-- TODO: this will not work if page is reloaded on current page. Need to check current route -->
-				{#if $peerStore.peerMode !== PeerOperationMode.None}
-					<a href="#/" onclick={(e) => { 
-						e.preventDefault();
-						router.back();
-						closeMenu(); 
-					}}>&lt; BACK</a>
 				{/if}
-            </nav>
-        {/if}
-	</header>
+				<button class="cancel-connection" onclick={cancelConnection}>Cancel</button>
+			</div>
+		</div>
+	{/if}
 {/if}
 
 <style>
-    header {
-        position: relative;
-        background: rgba(40, 40, 40, 0.95);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        z-index: 1000;
-		padding: 0px 0;
-    }
-
-    .nav-container {
-        padding: 8px 15px;
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between; /* Space out hamburger, badge, and profile */
-		padding: 0 10px;
-    }
-
-    .actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-
 	.connection-status {
 		color: #cbd5e1;
 		font-size: 0.8rem;
@@ -206,50 +165,4 @@
 		color: white;
 		cursor: pointer;
 	}
-
-    /* Hamburger Styles */
-    .hamburger {
-        background: none;
-        border: none;
-        cursor: pointer;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        padding: 5px;
-    }
-
-    .bar {
-        width: 20px;
-        height: 2px;
-        background-color: white;
-        transition: all 0.3s ease;
-    }
-
-    /* Simple Hamburger to 'X' animation */
-    .bar.open:nth-child(1) { transform: translateY(6px) rotate(45deg); }
-    .bar.open:nth-child(2) { opacity: 0; }
-    .bar.open:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
-
-    /* The Drawer */
-    .mobile-menu {
-        position: absolute;
-        top: 100%;
-        left: 0;
-        width: 100%;
-        background: #222;
-        display: flex;
-        flex-direction: column;
-        border-bottom: 1px solid #444;
-    }
-
-    .mobile-menu a {
-        padding: 15px 20px;
-        border-bottom: 1px solid #333;
-        color: white;
-        text-decoration: none;
-    }
-
-    .mobile-menu a:hover {
-        background: #333;
-    }
 </style>
