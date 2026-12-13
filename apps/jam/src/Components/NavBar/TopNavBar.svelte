@@ -9,7 +9,7 @@
 	import Configuration from './Configuration.svelte';
 	import HostModeStatus from './HostModeStatus.svelte';
 	import GuestModeStatus from './GuestModeStatus.svelte';
-	import UserProfile from './UserProfile.svelte';
+	import UserProfile from '@shared/ui/components/UserProfile.svelte';
 	import TopNavBadge from './TopNavBadge.svelte';
 	import FullscreenMode from './FullscreenMode.svelte';
 
