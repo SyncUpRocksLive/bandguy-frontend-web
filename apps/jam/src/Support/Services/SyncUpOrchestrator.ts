@@ -387,6 +387,20 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 			}
 			if (existing) this.closeHostPeer(existing);
 
+			const clientsPerJam = this.peerState?.peerChannelDetail?.clientsPerJam;
+			if (typeof clientsPerJam !== 'number' || !Number.isInteger(clientsPerJam) || clientsPerJam < 1) {
+				LogError('Cannot accept a guest offer without a valid jam client limit', 'SyncUpOrchestrator');
+				return;
+			}
+			if (this.hostPeers.size >= clientsPerJam - 1) {
+				LogInfo(`Rejecting guest offer from ${peerKey}: jam client limit ${clientsPerJam} reached`, 'SyncUpOrchestrator');
+				this.sendSignalSafely(message.fromUserId, message.fromUserConnectionIdentifier, {
+					type: MessageDataType.Text,
+					value: `jam-full:${signal.sessionId}`
+				});
+				return;
+			}
+
 			LogInfo(`Host received SDP offer from ${peerKey} (session ${signal.sessionId})`, 'SyncUpOrchestrator');
 			const peer: HostPeer = {
 				key: peerKey,
@@ -522,6 +536,15 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 
 		const peer = this.guestPeer;
 		if (!peer) return;
+
+		if (message.messageData.type === MessageDataType.Text) {
+			if (message.messageData.value === `jam-full:${peer.sessionId}`) {
+				this.clearGuestRetry();
+				this.closeGuestPeer();
+				this.updateGuestStatus('full', false);
+			}
+			return;
+		}
 
 		if (message.messageData.type === MessageDataType.RTCSessionDescription) {
 			const signal = message.messageData.value;

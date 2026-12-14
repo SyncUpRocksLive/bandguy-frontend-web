@@ -39,6 +39,10 @@
 			</div>
 			<div class="status-body">
 				<p class="current-user">{auth.user?.userProfileName ?? auth.user?.username ?? 'Unknown user'} {$peerStore.peerRole}</p>
+				<p class="current-user">
+					Tier: {$peerStore.peerChannelDetail?.tierName ?? '--'} ·
+					{Math.min($peerStore.connectedPeerCount + 1, $peerStore.peerChannelDetail?.clientsPerJam ?? 1)}/{$peerStore.peerChannelDetail?.clientsPerJam ?? '--'} clients
+				</p>
 				<div class="bandmates-section">
 					<strong>Bandmates:</strong>
 					{#if visibleBandmates.length > 0}

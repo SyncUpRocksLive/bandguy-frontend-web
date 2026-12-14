@@ -215,11 +215,6 @@
 			return;
 		}
 
-		if (sets.length >= 10) {
-			error = 'You have reached the maximum number of setlists allowed (100). Please delete some setlists before creating new ones.';
-			return;
-		}
-
 		const newItem = { ...item, 
 			id: nextTempId, 
 			name: item.name + ' Copy', 
@@ -237,6 +232,7 @@
 				newItem.name = result.value.name;
 			} else {
 				error = result.error.message;
+				return;
 			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Unknown error';

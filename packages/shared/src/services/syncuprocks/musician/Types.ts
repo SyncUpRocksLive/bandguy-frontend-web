@@ -33,6 +33,7 @@ export interface Track {
 	createdAtMsUtc: number;
 	versionNumber?: number;
 	configuration?: string;
+	fileSizeBytes?: number;
 }
 
 export interface Song {
@@ -43,6 +44,7 @@ export interface Song {
 	createdAtMsUtc: number;
 	setOrder: number;
 	configuration?: string;
+	totalFileSizeBytes?: number;
 	tracks: Track[];
 }
 
@@ -52,4 +54,11 @@ export interface SetComplete {
 	name: string;
 	createdAtMsUtc: number;
 	songs: Song[];
+}
+
+export interface MusicianCurrentUsage {
+	songs: number;
+	sets: number;
+	bands: number;
+	totalDataMegabytes: number;
 }

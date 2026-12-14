@@ -27,6 +27,7 @@
 			case 'online': return 'Online';
 			case 'waiting-for-host': return 'Offline · Waiting for host';
 			case 'reconnecting': return 'Offline · Reconnecting';
+			case 'full': return 'Jam is full';
 			case 'failed': return 'Offline';
 			default: return 'Offline';
 		}
@@ -99,6 +100,8 @@
 				<p class="connection-step" aria-live="polite">{connectionLabel}</p>
 				{#if $peerStore.connectionStatus === 'waiting-for-host'}
 						<p class="connection-help">The host is not available yet. We’ll keep trying.</p>
+				{:else if $peerStore.connectionStatus === 'full'}
+						<p class="connection-help">This jam has reached its client limit.</p>
 				{/if}
 				<button class="cancel-connection" onclick={cancelConnection}>Cancel</button>
 			</div>

@@ -1,14 +1,42 @@
-import { ApiResponseBase } from "@shared/services/syncuprocks/Types";
-import { SetComplete, SetOverview, Song, SongOverview, Track } from "@shared/services/syncuprocks/musician/Types";
+import type { ApiResponseBase } from "@shared/services/syncuprocks/Types";
+import type { MusicianCurrentUsage, SetComplete, SetOverview, Song, SongOverview, Track } from "@shared/services/syncuprocks/musician/Types";
 import { LogError } from "@shared/services/Logger";
 
 export type Result<T, E = Error> = 
   | { ok: true; value: T } 
   | { ok: false; error: E };
 
-const checkHttpResponse = (response: Response, context: string) : Error | null => {
+export const getCurrentUsage = async (): Promise<Result<MusicianCurrentUsage>> => {
+	const response = await fetch('/api/musician/usage', {
+		method: 'GET',
+		headers: { 'Content-Type': 'application/json' }
+	});
+	let error = await checkHttpResponse(response, 'fetching musician usage');
+	if (error)
+		return { ok: false, error };
+
+	const data: ApiResponseBase<MusicianCurrentUsage> = await response.json();
+	error = checkErrorResponse(data, 'fetching musician usage', true);
+	if (error)
+		return { ok: false, error };
+
+	return { ok: true, value: data.data! };
+};
+
+const checkHttpResponse = async (response: Response, context: string) : Promise<Error | null> => {
 	if (!response.ok) {
-		const errorMsg = `HTTP error ${response.status} for ${context}: ${response.statusText}`;
+		const responseBody = await response.clone().text();
+		let apiMessage = responseBody;
+		if (response.headers.get('Content-Type')?.includes('application/json')) {
+			try {
+				const body = JSON.parse(responseBody) as ApiResponseBase<unknown>;
+				apiMessage = body.errorMessage ?? body.errorCode ?? responseBody;
+			} catch (parseError) {
+				LogError(`Unable to parse error response for ${context}: ${parseError}`);
+			}
+		}
+		const details = apiMessage ? `: ${apiMessage}` : `: ${response.statusText}`;
+		const errorMsg = `HTTP error ${response.status} for ${context}${details}`;
 		LogError(errorMsg);
 		return new Error(errorMsg);
 	}
@@ -53,7 +81,7 @@ export const getSetComplete = async (setId: number, useCache: boolean = true) : 
 	}
 
 	const response = await fetch(url, { method: "GET", headers: { "Content-Type": "application/json" }});
-	let error = checkHttpResponse(response, `fetching complete set details for setId=${setId}`);
+	let error = await checkHttpResponse(response, `fetching complete set details for setId=${setId}`);
 	if (error)
 		return { ok: false, error };
 
@@ -72,7 +100,7 @@ export const getSetComplete = async (setId: number, useCache: boolean = true) : 
  */
 export const getSetsOverview = async (musicianId: string) : Promise<Result<SetOverview[]>> => {
 	const response = await fetch(`/api/legacy/user/sets/overview/${musicianId}`, { method: "GET", headers: { "Content-Type": "application/json" }});
-	let error = checkHttpResponse(response, `fetching sets overview for musicianId=${musicianId}`);
+	let error = await checkHttpResponse(response, `fetching sets overview for musicianId=${musicianId}`);
 	if (error)
 		return { ok: false, error };
 
@@ -92,7 +120,7 @@ export const saveSetsOverview = async (setId: number, setlistSongs: SongOverview
 	}
 
 	const response = await fetch(`/api/legacy/user/sets/overview/save?setlistId=${setId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(setlistSongs) });
-	let error = checkHttpResponse(response, `saving sets overview for setId=${setId}`);
+	let error = await checkHttpResponse(response, `saving sets overview for setId=${setId}`);
 	if (error)
 		return { ok: false, error };
 
@@ -111,7 +139,7 @@ export const saveSetsOverview = async (setId: number, setlistSongs: SongOverview
  */
 export const getSongsOverview = async (musicianId: string) : Promise<Result<SongOverview[]>> => {
 	const response = await fetch(`/api/legacy/user/songs/overview/${musicianId}`, { method: "GET", headers: { "Content-Type": "application/json" }});
-	let error = checkHttpResponse(response, `fetching songs overview for musicianId=${musicianId}`);
+	let error = await checkHttpResponse(response, `fetching songs overview for musicianId=${musicianId}`);
 	if (error)
 		return { ok: false, error };
 
@@ -125,7 +153,7 @@ export const getSongsOverview = async (musicianId: string) : Promise<Result<Song
 
 export const deleteSet = async (setId: number) : Promise<Result<void>> => {
 	const response = await fetch(`/api/legacy/user/sets/delete/${setId}`, { method: "DELETE", headers: { "Content-Type": "application/json" }});
-	let error = checkHttpResponse(response, `deleting set with setId=${setId}`);
+	let error = await checkHttpResponse(response, `deleting set with setId=${setId}`);
 	if (error)
 		return { ok: false, error };
 
@@ -147,7 +175,7 @@ export const saveSet = async (setId: number | null, setlistName: string) : Promi
 	const url = setId ? `/api/legacy/user/sets/save?setlistId=${setId}&setlistName=${encodeURIComponent(setlistName)}` : `/api/legacy/user/sets/save?setlistName=${encodeURIComponent(setlistName)}`;
 	console.log(`Saving set with URL: ${url}`);
 	const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" } });
-	let error = checkHttpResponse(response, `saving set with setId=${setId ?? 'new'}`);
+	let error = await checkHttpResponse(response, `saving set with setId=${setId ?? 'new'}`);
 	if (error)
 		return { ok: false, error };
 
@@ -161,7 +189,7 @@ export const saveSet = async (setId: number | null, setlistName: string) : Promi
 
 export const deleteSong = async (songId: number) : Promise<Result<void>> => {
 	const response = await fetch(`/api/legacy/user/songs/delete/${songId}`, { method: "DELETE", headers: { "Content-Type": "application/json" }});
-	let error = checkHttpResponse(response, `deleting song with songId=${songId}`);
+	let error = await checkHttpResponse(response, `deleting song with songId=${songId}`);
 	if (error)
 		return { ok: false, error };
 
@@ -185,7 +213,7 @@ export const saveTrack = async (songId: number, track: Track) : Promise<Result<T
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(track)
 	});
-	let error = checkHttpResponse(response, `saving track with trackId=${track.id}`);
+	let error = await checkHttpResponse(response, `saving track with trackId=${track.id}`);
 	if (error)
 		return { ok: false, error };
 
@@ -199,7 +227,7 @@ export const saveTrack = async (songId: number, track: Track) : Promise<Result<T
 
 export const getSongComplete = async (songId: number) : Promise<Result<Song | null>> => {
 	const response = await fetch(`/api/legacy/user/songs/complete/${songId}`, { method: "GET", headers: { "Content-Type": "application/json" }});
-	let error = checkHttpResponse(response, `fetching complete song details for songId=${songId}`);
+	let error = await checkHttpResponse(response, `fetching complete song details for songId=${songId}`);
 	if (error)
 		return { ok: false, error };
 
@@ -220,7 +248,7 @@ export interface SongSaveRequest {
 
 export const songSave = async (song: SongSaveRequest) : Promise<Result<SongSaveRequest>> => {
 	const response = await fetch(`/api/legacy/user/songs/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(song) });
-	let error = checkHttpResponse(response, `updating song for songId=${song.name}`);
+	let error = await checkHttpResponse(response, `updating song for songId=${song.name}`);
 	if (error)
 		return { ok: false, error };
 
@@ -247,7 +275,7 @@ export const createTrack = async (track: TrackCreateRequest) : Promise<Result<{ 
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(track)
 	});
-	let error = checkHttpResponse(response, `creating track for songId=${track.songId}`);
+	let error = await checkHttpResponse(response, `creating track for songId=${track.songId}`);
 	if (error)
 		return { ok: false, error };
 
@@ -264,7 +292,7 @@ export const deleteTrack = async (songId: number, trackId: number) : Promise<Res
 		method: "DELETE", 
 		headers: { "Content-Type": "application/json" }
 	});
-	let error = checkHttpResponse(response, `deleting track with trackId=${trackId}`);
+	let error = await checkHttpResponse(response, `deleting track with trackId=${trackId}`);
 	if (error)
 		return { ok: false, error };
 
@@ -321,7 +349,7 @@ export const uploadFilesetData = async (track: Track, fileData: Blob) : Promise<
         body: formData 
     });
 
-	let error = checkHttpResponse(response, `uploading file data for trackId=${track.id}, filesetId=${track.fileSetId}`);
+	let error = await checkHttpResponse(response, `uploading file data for trackId=${track.id}, filesetId=${track.fileSetId}`);
 	if (error) return { ok: false, error };
 
 	const data: ApiResponseBase<Track> = await response.json();

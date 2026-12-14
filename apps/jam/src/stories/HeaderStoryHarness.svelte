@@ -35,7 +35,9 @@
 		identifier: 'story-jam',
 		friendlyName: "P C's Jam",
 		timestamp: 0,
-		code: 'MMMM'
+		code: 'MMMM',
+		tierName: 'Basic',
+		clientsPerJam: 5
 	};
 
 	const hostSelf: Bandmate = {

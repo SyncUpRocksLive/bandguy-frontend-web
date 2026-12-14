@@ -88,6 +88,8 @@
 					friendlyName: joinedChannel.friendlyName,
 					timestamp: joinedChannel.timestamp,
 					code: joinedChannel.code,
+					tierName: joinedChannel.tierName,
+					clientsPerJam: joinedChannel.clientsPerJam,
 					status: 'pending'
 				},
 				peerRole: PeerRole.Player,

@@ -24,6 +24,7 @@ export type PeerConnectionStatus =
 	| 'online'
 	| 'waiting-for-host'
 	| 'reconnecting'
+	| 'full'
 	| 'failed';
 
 export interface PeerStoreItems {

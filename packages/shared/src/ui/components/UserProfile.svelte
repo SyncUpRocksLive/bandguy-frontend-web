@@ -1,10 +1,41 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { auth } from '@shared/ui/stores/Auth.svelte';
+	import { getCurrentUsage } from '@shared/services/syncuprocks/musician/Api';
+	import type { MusicianCurrentUsage } from '@shared/services/syncuprocks/musician/Types';
 
 	let show = $state(false);
 	let trigger = $state<HTMLButtonElement | null>(null);
 	let accountLink = $state<HTMLAnchorElement | null>(null);
+	let currentUsage = $state<MusicianCurrentUsage | null>(null);
+	let usageLoading = $state(false);
+	let usageError = $state('');
+	let usageRequestId = 0;
+
+	async function refreshUsage() {
+		const requestId = ++usageRequestId;
+		usageLoading = true;
+		usageError = '';
+
+		try {
+			const result = await getCurrentUsage();
+			if (requestId !== usageRequestId) return;
+
+			if (result.ok) {
+				currentUsage = result.value;
+			} else {
+				currentUsage = null;
+				usageError = result.error.message;
+			}
+		} catch (error) {
+			if (requestId !== usageRequestId) return;
+			currentUsage = null;
+			usageError = error instanceof Error ? error.message : 'Unable to load current usage.';
+		} finally {
+			if (requestId === usageRequestId)
+				usageLoading = false;
+		}
+	}
 
 	async function toggleProfile() {
 		if (show) {
@@ -13,12 +44,16 @@
 		}
 
 		show = true;
+		currentUsage = null;
+		void refreshUsage();
 		await tick();
 		accountLink?.focus();
 	}
 
 	function closeProfile() {
 		show = false;
+		usageRequestId++;
+		usageLoading = false;
 		trigger?.focus();
 	}
 
@@ -90,8 +125,23 @@
 							rel="noopener noreferrer"
 							onclick={() => (show = false)}
 						>
-							Manage account
+							Manage User
 						</a>
+						<section class="usage-section" aria-live="polite">
+							<h3>Current usage</h3>
+							{#if usageLoading}
+								<p>Loading usage...</p>
+							{:else if usageError}
+								<p class="usage-error">{usageError}</p>
+							{:else if currentUsage}
+								<dl>
+									<div><dt>Songs</dt><dd>{currentUsage.songs}</dd></div>
+									<div><dt>Sets</dt><dd>{currentUsage.sets}</dd></div>
+									<div><dt>Bands</dt><dd>{currentUsage.bands}</dd></div>
+									<div><dt>Data used</dt><dd>{currentUsage.totalDataMegabytes} MB</dd></div>
+								</dl>
+							{/if}
+						</section>
 						<button class="logout-button" onclick={logout}>Log out</button>
 					</div>
 				</div>
@@ -272,6 +322,47 @@
 		background: #1d4ed8;
 		outline: 2px solid #93c5fd;
 		outline-offset: 2px;
+	}
+
+	.usage-section {
+		border: 1px solid rgba(148, 163, 184, 0.18);
+		border-radius: 0.45rem;
+		padding: 0.75rem 1rem;
+		color: #cbd5e1;
+		background: rgba(30, 41, 59, 0.45);
+		font-size: 0.85rem;
+	}
+
+	.usage-section h3 {
+		margin: 0 0 0.6rem;
+		color: #f8fafc;
+		font-size: 0.9rem;
+	}
+
+	.usage-section p {
+		margin: 0;
+	}
+
+	.usage-section dl {
+		display: grid;
+		gap: 0.35rem;
+		margin: 0;
+	}
+
+	.usage-section dl div {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.usage-section dd {
+		margin: 0;
+		color: #f8fafc;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.usage-error {
+		color: #fca5a5;
 	}
 
 	.logout-button {

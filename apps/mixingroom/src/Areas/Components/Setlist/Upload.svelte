@@ -51,7 +51,16 @@
         status = "success";
         resetAfterDelay();
       } else {
-        showError(`Error ${xhr.status}: ${xhr.statusText || 'Upload failed'}`);
+        let message = `Error ${xhr.status}: ${xhr.statusText || 'Upload failed'}`;
+        if (xhr.responseText) {
+          try {
+            const response = JSON.parse(xhr.responseText) as { errorMessage?: string };
+            message = response.errorMessage || xhr.responseText;
+          } catch {
+            message = xhr.responseText;
+          }
+        }
+        showError(message);
       }
     });
 

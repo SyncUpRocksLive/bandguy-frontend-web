@@ -8,6 +8,8 @@ export interface JamChannelDetail {
 	friendlyName: string;
 	timestamp: number;
 	code: string;
+	tierName: string;
+	clientsPerJam: number;
 }
 
 export interface JamChannelDetailCreate {
