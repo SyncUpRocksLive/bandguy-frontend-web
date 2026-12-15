@@ -100,6 +100,7 @@
 			currentSongId: undefined,
 			currentSong: undefined,
 			currentSongMarkers: undefined,
+			currentSongMarkerError: undefined,
 			playbackTimeMilliseconds: 0,
 			songPlayStatus: SongPlayStatus.Stop,
 		});

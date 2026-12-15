@@ -21,6 +21,7 @@ export enum TrackType {
 	Guitar = 'Guitar',
 	Vocals = 'Vocals',
 	RhythmGuitar = 'RhythmGuitar',
+	Global = 'Global',
 }
 
 export interface Track {

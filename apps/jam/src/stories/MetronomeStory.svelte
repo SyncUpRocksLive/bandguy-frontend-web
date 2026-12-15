@@ -13,12 +13,12 @@
 	const duration = 60000;
 	const updateInterval = 50;
 	const markers: Marker[] = [
-		{ timeMs: 0, beat: 1, type: 'Intro' },
-		{ timeMs: 2353, beat: 5, type: 'Intro' },
-		{ timeMs: 9350, beat: 17, type: 'Verse 1' },
-		{ timeMs: 28100, beat: 49, type: 'Chorus 1' },
-		{ timeMs: 47000, beat: 81, type: 'Bridge' },
-		{ timeMs: 56412, beat: 97, type: 'Outro' }
+		{ id: 'intro', timeMs: 0, beat: 1, name: 'Intro', color: '#3366CC' },
+		{ id: 'intro-2', timeMs: 2353, beat: 5, name: 'Intro', color: '#3366CC' },
+		{ id: 'verse-1', timeMs: 9350, beat: 17, name: 'Verse 1', color: '#33AA66' },
+		{ id: 'chorus-1', timeMs: 28100, beat: 49, name: 'Chorus 1', color: '#CC6633' },
+		{ id: 'bridge', timeMs: 47000, beat: 81, name: 'Bridge', color: '#AA55CC' },
+		{ id: 'outro', timeMs: 56412, beat: 97, name: 'Outro', color: '#3366CC' }
 	];
 
 	const currentSong = {

@@ -80,7 +80,6 @@
 			console.error('handleDeleteTrack: No song loaded, cannot delete track');
 			return;
 		}
-
 		loading = true;
 		error = null;
 		try {
@@ -93,6 +92,31 @@
 			tracks = tracks.filter((t) => t.id !== trackId);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to delete track';
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function handleSaveTrack(track: Track): Promise<boolean> {
+		if (!song || song.id <= 0 || !track.id) {
+			error = 'Save the song before updating its tracks.';
+			return false;
+		}
+
+		loading = true;
+		error = null;
+		try {
+			const result = await saveTrack(song.id, track);
+			if (!result.ok) {
+				error = result.error.message;
+				return false;
+			}
+
+			tracks = tracks.map(existing => existing.id === result.value.id ? result.value : existing);
+			return true;
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Failed to save track';
+			return false;
 		} finally {
 			loading = false;
 		}
@@ -250,8 +274,10 @@
 			bind:tracks
 			bind:loading
 			bind:error
+			songDurationMilliseconds={song?.durationMilliseconds ?? 0}
 			ondelete={handleDeleteTrack}
 			oncreatetrack={handleCreateTrack}
+			onsavetrack={handleSaveTrack}
 		/>
 	</main>
 </div>

@@ -6,6 +6,12 @@ import { LogInfo, LogVerbose } from '@shared/services/Logger';
 import { getFilesetDataByVersion } from '@shared/services/syncuprocks/musician/Api';
 import { lyricsParser } from '@shared/parsers/lyrics/LyricsFileParser';
 import type { Lyric } from '@shared/parsers/lyrics/Lyrics';
+import {
+	isMarkerCueIdentity,
+	isMarkerCueTrack,
+	parseMarkerCueConfiguration,
+	type MarkerCueMarker
+} from '@shared/services/syncuprocks/musician/MarkerCue';
 
 /** Support types of track data */
 export type TrackData =
@@ -21,11 +27,9 @@ export interface TrackState {
 	data?: TrackData,
 }
 
-/** Work in progress - Tempo/Beat Mapping. to map beat markers to exact timestamps */
-export interface Marker {
-	timeMs: number;
-	beat: number;
-	type: string;
+/** Optional beat positions support the existing Metronome story fixture only. */
+export interface Marker extends MarkerCueMarker {
+	beat?: number;
 }
 
 /** SyncStore handles all aspects of playback (regardless if single jam, or sync'd jam) */
@@ -38,8 +42,9 @@ export interface SyncStoreItems {
 	currentSong?: Song,
 	/** Track Data */
 	currentSongTracks?: TrackState[];
-	/** Tempo/Beat Mapping */
+	/** Song-level cue markers */
 	currentSongMarkers?: Marker[];
+	currentSongMarkerError?: string;
 	/** Current millisecond time of select song */
 	playbackTimeMilliseconds: number;
 	/** If song is playing */
@@ -97,6 +102,28 @@ function createSyncStore() {
 	function updateState(patch: Partial<SyncStoreItems>) {
 		update((state) => {
 			const newState = { ...state, ...patch };
+			const songChanged = Object.hasOwn(patch, 'currentSong')
+				&& patch.currentSong?.id !== state.currentSong?.id;
+			if (songChanged && !Object.hasOwn(patch, 'currentSongMarkers')) {
+				const markerTracks = (patch.currentSong?.tracks ?? []).filter(isMarkerCueIdentity);
+				if (markerTracks.length > 1) {
+					newState.currentSongMarkers = undefined;
+					newState.currentSongMarkerError = 'This song has more than one Marker/Cue track.';
+				} else if (markerTracks.length === 0) {
+					newState.currentSongMarkers = undefined;
+					newState.currentSongMarkerError = undefined;
+				} else if (!isMarkerCueTrack(markerTracks[0])) {
+					newState.currentSongMarkers = undefined;
+					newState.currentSongMarkerError = 'The Marker/Cue track type or format is invalid.';
+				} else {
+					const parsed = parseMarkerCueConfiguration(
+						markerTracks[0].configuration,
+						patch.currentSong?.durationMilliseconds ?? 0
+					);
+					newState.currentSongMarkers = parsed.ok ? parsed.value.markers : undefined;
+					newState.currentSongMarkerError = parsed.ok ? undefined : parsed.error;
+				}
+			}
 			return newState;
 		});
 	}
@@ -149,11 +176,14 @@ function createSyncStore() {
 	async function ensureCurrentSongLoaded(/** TODO: Add Filter */) {
 		if (!state.currentSong) {
 			LogInfo("No song loaded");
+			updateState({ currentSongTracks: [] });
 			return;
 		}
 
-		if (state.currentSong.tracks.length === 0) {
+		const tracksToLoad = state.currentSong.tracks.filter(track => !isMarkerCueIdentity(track));
+		if (tracksToLoad.length === 0) {
 			LogInfo("No song tracks");
+			updateState({ currentSongTracks: [] });
 			return;
 		}
 
@@ -165,7 +195,7 @@ function createSyncStore() {
 		LogVerbose(`Grabing tracks for '${song.name}' # of tracks = ${song.tracks.length}`);
 
 		// Setup track load status - all are loading
-		const tracks: TrackState[] = song.tracks.map(track => ({
+		const tracks: TrackState[] = tracksToLoad.map(track => ({
 			id: track.id,
 			loading: true,
 			data: undefined
@@ -174,7 +204,7 @@ function createSyncStore() {
 
 		const trackMap = new Map(tracks.map(t => [t.id, t]));
 
-		await Promise.all(song.tracks.map(async (track) => {
+		await Promise.all(tracksToLoad.map(async (track) => {
 			if (song !== state.currentSong) {
 				LogInfo("Song changed - skipping loading tracks")
 				return;

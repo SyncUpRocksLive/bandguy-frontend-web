@@ -18,39 +18,12 @@
   const displayState = derived(syncStore, ($s) => {
     const playbackTime = $s.playbackTimeMilliseconds || 0;
     const totalDuration = $s.currentSong?.durationMilliseconds || 1;
-    const markers = $s.currentSongMarkers || [
-  { "timeMs": 0, "beat": 1, "type": "Intro" },
-  { "timeMs": 2353, "beat": 5, "type": "Intro" },
-  { "timeMs": 4706, "beat": 9, "type": "Intro" },
-  { "timeMs": 7059, "beat": 13, "type": "Intro" },
-  { "timeMs": 9350, "beat": 17, "type": "Verse 1" }, 
-  { "timeMs": 11700, "beat": 21, "type": "Verse 1" },
-  { "timeMs": 14050, "beat": 25, "type": "Verse 1" },
-  { "timeMs": 16400, "beat": 29, "type": "Verse 1" },
-  { "timeMs": 18753, "beat": 33, "type": "Verse 1" },
-  { "timeMs": 21106, "beat": 37, "type": "Verse 1" },
-  { "timeMs": 23459, "beat": 41, "type": "Verse 1" },
-  { "timeMs": 25812, "beat": 45, "type": "Verse 1" },
-  { "timeMs": 28100, "beat": 49, "type": "Chorus 1" }, 
-  { "timeMs": 30453, "beat": 53, "type": "Chorus 1" },
-  { "timeMs": 32806, "beat": 57, "type": "Chorus 1" },
-  { "timeMs": 35159, "beat": 61, "type": "Chorus 1" },
-  { "timeMs": 37512, "beat": 65, "type": "Chorus 1" },
-  { "timeMs": 39865, "beat": 69, "type": "Chorus 1" },
-  { "timeMs": 42218, "beat": 73, "type": "Chorus 1" },
-  { "timeMs": 44571, "beat": 77, "type": "Chorus 1" },
-  { "timeMs": 47000, "beat": 81, "type": "Bridge" }, 
-  { "timeMs": 49353, "beat": 85, "type": "Bridge" },
-  { "timeMs": 51706, "beat": 89, "type": "Bridge" },
-  { "timeMs": 54059, "beat": 93, "type": "Bridge" },
-  { "timeMs": 56412, "beat": 97, "type": "Outro" },
-  { "timeMs": 58765, "beat": 101, "type": "Outro" }
-];
+    const markers = $s.currentSongMarkers || [];
 
     // 1. Find anchor points for quantization (Drift handling)
     const nextIndex = markers.findIndex(m => m.timeMs > playbackTime);
-    const prev = markers[nextIndex - 1] || { timeMs: 0, beat: 1, type: 'Intro' };
-    const next = markers[nextIndex] || { timeMs: totalDuration, beat: prev.beat + 4, type: 'End' };
+    const prev = markers[nextIndex - 1] || { timeMs: 0, name: 'Song', color: '#334155' };
+    const next = markers[nextIndex] || { timeMs: totalDuration, name: 'End', color: '#334155' };
 
     // 2. Interpolate progress within the current warped segment
     const segmentDuration = next.timeMs - prev.timeMs;
@@ -58,25 +31,26 @@
     const segmentProgress = Math.max(0, Math.min(1, timeInSegment / (segmentDuration || 1)));
     
     // 3. Calculate exact musical position
-    const beatsInSegment = next.beat - prev.beat;
-    const exactBeatPosition = prev.beat + (segmentProgress * beatsInSegment);
+    const hasBeatMapping = typeof prev.beat === 'number' && typeof next.beat === 'number';
+    const beatsInSegment = hasBeatMapping ? next.beat! - prev.beat! : 0;
+    const exactBeatPosition = hasBeatMapping ? prev.beat! + (segmentProgress * beatsInSegment) : 0;
 
     // 4. Determine rhythmic components for 4/4
     const barBeat = ((Math.floor(exactBeatPosition - 1)) % 4) + 1;
-    const isDownbeat = barBeat === 1 && (exactBeatPosition % 1) < 0.25;
+    const isDownbeat = hasBeatMapping && barBeat === 1 && (exactBeatPosition % 1) < 0.25;
 
     // 5. 16th note subdivisions (1 e & a)
-    const subIndex = Math.floor((exactBeatPosition % 1) * 4);
+    const subIndex = hasBeatMapping ? Math.floor((exactBeatPosition % 1) * 4) : 0;
     const subLabels = ['', 'e', '&', 'a'];
 
     return {
-      displayBeat: barBeat,
+      displayBeat: hasBeatMapping ? barBeat : null,
       subdivision: subLabels[subIndex],
       isDownbeat,
       rotation: segmentProgress * 360,
       songProgress: (playbackTime / totalDuration) * 100,
-      currentSection: prev.type,
-      nextSection: next.type
+      currentSection: prev.name,
+      nextSection: next.name
     };
   });
 
@@ -115,7 +89,7 @@
             cx="50" cy="50" r="38"
             style="
               stroke-dasharray: 58 181; 
-              transform: rotate({($displayState.displayBeat - 1) * 90 - 90}deg);
+              transform: rotate({(($displayState.displayBeat ?? 1) - 1) * 90 - 90}deg);
               transform-origin: center;
             "
           />
@@ -137,12 +111,16 @@
 
         <!-- BEAT READOUT -->
         <div class="count-overlay">
-          <span class="main-num" class:highlight={$displayState.isDownbeat}>
-            {$displayState.displayBeat}
-          </span>
-          <span class="sub-num">
-            {$displayState.subdivision}
-          </span>
+          {#if $displayState.displayBeat !== null}
+            <span class="main-num" class:highlight={$displayState.isDownbeat}>
+              {$displayState.displayBeat}
+            </span>
+            <span class="sub-num">
+              {$displayState.subdivision}
+            </span>
+          {:else}
+            <span class="section-readout">{$displayState.currentSection}</span>
+          {/if}
         </div>
       </div>
 
