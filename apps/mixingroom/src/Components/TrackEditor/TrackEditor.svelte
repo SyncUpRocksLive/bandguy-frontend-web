@@ -33,14 +33,11 @@
 	let originalTrack: Track | null = $state(null);
 	let cueMarkers: MarkerCueMarker[] = $state([]);
 	let cueHasChanges = $state(false);
-	let cueTrackCreationPending = $state(false);
 	let showAddTrackModal = $state(false);
 	let hasChanges = $state(false);
-	const hasMarkerCueTrack = $derived(
-		tracks.some(track => track.format === MARKER_CUE_TRACK_FORMAT)
+	const primaryMarkerCueTrack = $derived(
+		tracks.find(track => track.format === MARKER_CUE_TRACK_FORMAT)
 	);
-	const cueTrackUnavailable = $derived(hasMarkerCueTrack || cueTrackCreationPending);
-	const cueTrackUnavailableMessage = 'A Cue track already exists or is being created for this song.';
 
 	function sortCueMarkers(markers: MarkerCueMarker[]): MarkerCueMarker[] {
 		return markers
@@ -105,31 +102,9 @@
 		showAddTrackModal = true;
 	}
 
-	async function handleCreateCueTrack(
-		track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>
-	): Promise<boolean> {
-		if (cueTrackUnavailable) {
-			error = cueTrackUnavailableMessage;
-			return false;
-		}
-
-		if (!oncreatetrack) return false;
-
-		cueTrackCreationPending = true;
-		try {
-			return (await oncreatetrack(track)) !== false;
-		} catch (createError) {
-			error = createError instanceof Error ? createError.message : 'Unable to create the Cue track.';
-			return false;
-		} finally {
-			cueTrackCreationPending = false;
-		}
-	}
-
 	async function handleCreateTrack(newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) {
-		const isCueTrack = newTrack.format === MARKER_CUE_TRACK_FORMAT;
-		if (isCueTrack && cueTrackUnavailable) {
-			error = cueTrackUnavailableMessage;
+		if (newTrack.format === MARKER_CUE_TRACK_FORMAT && primaryMarkerCueTrack) {
+			error = 'A Cue track already exists or is being created for this song.';
 			showAddTrackModal = false;
 			return;
 		}
@@ -137,17 +112,12 @@
 		console.log('TrackEditor::handleCreateTrack() Creating new track with data:', newTrack);
 		showAddTrackModal = false;
 
-		if (isCueTrack) cueTrackCreationPending = true;
 		try {
 			await oncreatetrack?.(newTrack);
 		} catch (createError) {
 			error = createError instanceof Error ? createError.message : 'Unable to create track.';
-		} finally {
-			if (isCueTrack) cueTrackCreationPending = false;
 		}
 	}
-
-	let contextualEditorRef: ContextualEditor | null = $state(null);
 </script>
 
 <div class="track-editor">
@@ -163,7 +133,7 @@
 		bind:markers={cueMarkers}
 		bind:hasChanges={cueHasChanges}
 		showDetails={selectedTrack !== null && selectedTrack.format === 'MarkerCue'}
-		oncreate={oncreatetrack ? handleCreateCueTrack : undefined}
+		oncreate={oncreatetrack}
 		onsave={onsavetrack}
 	/>
 
@@ -200,7 +170,7 @@
 	<!-- Add Track Modal -->
 	{#if showAddTrackModal}
 		<AddTrackModal
-			cueTrackUnavailable={cueTrackUnavailable}
+			cueTrackUnavailable={!!primaryMarkerCueTrack}
 			oncreate={handleCreateTrack}
 			oncancel={() => (showAddTrackModal = false)}
 		/>

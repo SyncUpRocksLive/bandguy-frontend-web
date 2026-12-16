@@ -1,3 +1,10 @@
+<!--
+@component
+Model dialog used to add new tracks to a song
+
+### Usage
+
+-->
 <script lang="ts">
 	import { TrackType, type Track } from '@shared/services/syncuprocks/musician/Types';
 	import {
@@ -46,6 +53,7 @@
 
 	function handleCreate() {
 		if (!validate()) return;
+
 		if (cueTrackUnavailable && trackFormat === MARKER_CUE_TRACK_FORMAT) {
 			errors = { type: 'A Cue track already exists or is being created for this song.' };
 			return;

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import {
 	createEmptyMarkerCueConfiguration,
-	isMarkerCueIdentity,
+	isMarkerCueTrack,
 	parseMarkerCueConfiguration,
 	serializeMarkerCueConfiguration,
 	validateMarkerCueDocument,
@@ -16,9 +16,9 @@ const markers: MarkerCueMarker[] = [
 ];
 
 test('identifies Marker/Cue by format without claiming other Global formats', () => {
-	expect(isMarkerCueIdentity({ type: 'Global', format: 'MarkerCue' })).toBe(true);
-	expect(isMarkerCueIdentity({ type: 'Vocals', format: 'MarkerCue' })).toBe(true);
-	expect(isMarkerCueIdentity({ type: 'Global', format: 'Text' })).toBe(false);
+	expect(isMarkerCueTrack({ type: 'Global', format: 'MarkerCue' })).toBe(true);
+	expect(isMarkerCueTrack({ type: 'Vocals', format: 'MarkerCue' })).toBe(true);
+	expect(isMarkerCueTrack({ type: 'Global', format: 'Text' })).toBe(false);
 });
 
 test('parses valid markers with equal times and end-of-song boundary', () => {

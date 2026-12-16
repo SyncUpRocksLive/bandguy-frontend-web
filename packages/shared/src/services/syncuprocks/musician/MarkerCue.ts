@@ -1,4 +1,3 @@
-export const MARKER_CUE_TRACK_TYPE = 'Global';
 export const MARKER_CUE_TRACK_FORMAT = 'MarkerCue';
 export const MARKER_CUE_SCHEMA_VERSION = 1;
 
@@ -25,10 +24,6 @@ export interface MarkerCueTrackLike {
 }
 
 export function isMarkerCueTrack(track: MarkerCueTrackLike): boolean {
-	return track.type === MARKER_CUE_TRACK_TYPE && track.format === MARKER_CUE_TRACK_FORMAT;
-}
-
-export function isMarkerCueIdentity(track: MarkerCueTrackLike): boolean {
 	return track.format === MARKER_CUE_TRACK_FORMAT;
 }
 
@@ -79,10 +74,7 @@ export function validateMarkerCueDocument(value: unknown, durationMilliseconds: 
 	return null;
 }
 
-export function parseMarkerCueConfiguration(
-	configuration: string | undefined,
-	durationMilliseconds: number
-): MarkerCueParseResult {
+export function parseMarkerCueConfiguration(configuration: string | undefined, durationMilliseconds: number): MarkerCueParseResult {
 	if (!configuration) {
 		return { ok: false, error: 'Marker/Cue configuration is required.' };
 	}

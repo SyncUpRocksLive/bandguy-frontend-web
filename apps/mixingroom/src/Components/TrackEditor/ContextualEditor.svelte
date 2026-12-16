@@ -1,10 +1,17 @@
+<!--
+@component
+Based on track type, loads the specific editor into view
+
+### Usage
+
+-->
 <script lang="ts">
 	import MetronomeTrackEditor from './Editors/MetronomeTrackEditor.svelte';
 	import TextTrackEditor from './Editors/TextTrackEditor.svelte';
 	import MarkerCueDetails from './MarkerCueDetails.svelte';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import {
-		isMarkerCueIdentity,
+		isMarkerCueTrack,
 		type MarkerCueMarker
 	} from '@shared/services/syncuprocks/musician/MarkerCue';
 
@@ -65,7 +72,7 @@
 				<em>({track.type})</em></span
 			>
 		</div>
-		{#if !isMarkerCueIdentity(track)}
+		{#if !isMarkerCueTrack(track)}
 			<div class="button-group">
 				<button
 					class="btn btn-secondary"
@@ -91,7 +98,7 @@
 	<div class="editor-content">
 		{#if track.format === 'audio'}
 			 <b>Unsupported format</b>
-		{:else if isMarkerCueIdentity(track)}
+		{:else if isMarkerCueTrack(track)}
 			<MarkerCueDetails
 				markers={cueMarkers}
 				durationMilliseconds={cueDurationMilliseconds}

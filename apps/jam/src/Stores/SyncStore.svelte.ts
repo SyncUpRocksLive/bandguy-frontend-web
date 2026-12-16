@@ -7,7 +7,6 @@ import { getFilesetDataByVersion } from '@shared/services/syncuprocks/musician/A
 import { lyricsParser } from '@shared/parsers/lyrics/LyricsFileParser';
 import type { Lyric } from '@shared/parsers/lyrics/Lyrics';
 import {
-	isMarkerCueIdentity,
 	isMarkerCueTrack,
 	parseMarkerCueConfiguration,
 	type MarkerCueMarker
@@ -105,7 +104,7 @@ function createSyncStore() {
 			const songChanged = Object.hasOwn(patch, 'currentSong')
 				&& patch.currentSong?.id !== state.currentSong?.id;
 			if (songChanged && !Object.hasOwn(patch, 'currentSongMarkers')) {
-				const markerTracks = (patch.currentSong?.tracks ?? []).filter(isMarkerCueIdentity);
+				const markerTracks = (patch.currentSong?.tracks ?? []).filter(isMarkerCueTrack);
 				if (markerTracks.length > 1) {
 					newState.currentSongMarkers = undefined;
 					newState.currentSongMarkerError = 'This song has more than one Marker/Cue track.';
@@ -180,7 +179,7 @@ function createSyncStore() {
 			return;
 		}
 
-		const tracksToLoad = state.currentSong.tracks.filter(track => !isMarkerCueIdentity(track));
+		const tracksToLoad = state.currentSong.tracks.filter(track => !isMarkerCueTrack(track));
 		if (tracksToLoad.length === 0) {
 			LogInfo("No song tracks");
 			updateState({ currentSongTracks: [] });
