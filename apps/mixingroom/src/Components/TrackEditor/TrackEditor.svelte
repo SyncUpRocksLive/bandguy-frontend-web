@@ -5,7 +5,7 @@
 	import TopDetailEditor from './TopDetailEditor.svelte';
 	import {
 		MARKER_CUE_TRACK_FORMAT,
-		type MarkerCueMarker
+		type CueMarker
 	} from '@shared/services/syncuprocks/musician/MarkerCue';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 
@@ -31,7 +31,7 @@
 
 	let selectedTrack: Track | null = $state(null);
 	let originalTrack: Track | null = $state(null);
-	let cueMarkers: MarkerCueMarker[] = $state([]);
+	let cueMarkers: CueMarker[] = $state([]);
 	let cueHasChanges = $state(false);
 	let showAddTrackModal = $state(false);
 	let hasChanges = $state(false);
@@ -39,14 +39,14 @@
 		tracks.find(track => track.format === MARKER_CUE_TRACK_FORMAT)
 	);
 
-	function sortCueMarkers(markers: MarkerCueMarker[]): MarkerCueMarker[] {
+	function sortCueMarkers(markers: CueMarker[]): CueMarker[] {
 		return markers
 			.map((marker, index) => ({ marker, index }))
 			.sort((left, right) => left.marker.timeMs - right.marker.timeMs || left.index - right.index)
 			.map(({ marker }) => marker);
 	}
 
-	function handleCueMarkerUpdate(markerId: string, patch: Partial<MarkerCueMarker>) {
+	function handleCueMarkerUpdate(markerId: string, patch: Partial<CueMarker>) {
 		if (!cueMarkers.some(marker => marker.id === markerId)) return;
 		cueMarkers = sortCueMarkers(cueMarkers.map(marker =>
 			marker.id === markerId ? { ...marker, ...patch } : marker

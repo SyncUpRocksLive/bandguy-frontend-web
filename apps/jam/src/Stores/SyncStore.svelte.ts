@@ -9,7 +9,7 @@ import type { Lyric } from '@shared/parsers/lyrics/Lyrics';
 import {
 	isMarkerCueTrack,
 	parseMarkerCueConfiguration,
-	type MarkerCueMarker
+	type CueMarker
 } from '@shared/services/syncuprocks/musician/MarkerCue';
 
 /** Support types of track data */
@@ -27,7 +27,7 @@ export interface TrackState {
 }
 
 /** Optional beat positions support the existing Metronome story fixture only. */
-export interface Marker extends MarkerCueMarker {
+export interface Marker extends CueMarker {
 	beat?: number;
 }
 

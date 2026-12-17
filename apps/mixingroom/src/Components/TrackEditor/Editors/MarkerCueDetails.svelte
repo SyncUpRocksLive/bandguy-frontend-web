@@ -1,13 +1,13 @@
 <script lang="ts">
 	import {
 		validateMarkerCueDocument,
-		type MarkerCueMarker
+		type CueMarker
 	} from '@shared/services/syncuprocks/musician/MarkerCue';
 
 	interface Props {
-		markers: MarkerCueMarker[];
+		markers: CueMarker[];
 		durationMilliseconds: number;
-		onupdate?: (markerId: string, patch: Partial<MarkerCueMarker>) => void;
+		onupdate?: (markerId: string, patch: Partial<CueMarker>) => void;
 		ondelete?: (markerId: string) => void;
 	}
 

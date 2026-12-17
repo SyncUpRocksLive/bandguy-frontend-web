@@ -1,7 +1,7 @@
 <script lang="ts">
 	import TrackEditor from '../../../mixingroom/src/Components/TrackEditor/TrackEditor.svelte';
 	import { TrackType, type Track } from '@shared/services/syncuprocks/musician/Types';
-	import { serializeMarkerCueConfiguration, type MarkerCueMarker } from '@shared/services/syncuprocks/musician/MarkerCue';
+	import { serializeMarkerCueConfiguration, type CueMarker } from '@shared/services/syncuprocks/musician/MarkerCue';
 
 	type Scenario = 'no-track' | 'no-cues' | 'empty' | 'seeded';
 
@@ -12,7 +12,7 @@
 	let { scenario = 'empty' }: Props = $props();
 	let tracks = $state<Track[]>([]);
 	const durationMilliseconds = 180000;
-	const seededMarkers: MarkerCueMarker[] = [
+	const seededMarkers: CueMarker[] = [
 		{ id: 'intro', timeMs: 0, name: 'Intro', color: '#3366CC' },
 		{ id: 'verse-1', timeMs: 30000, name: 'Verse 1', color: '#33AA66' },
 		{ id: 'chorus', timeMs: 60000, name: 'Chorus', color: '#CC6633' }

@@ -6,6 +6,9 @@
 	import type { Song, Track } from '@shared/services/syncuprocks/musician/Types';
 	import { tick, untrack } from 'svelte';
 	import { router } from '@/Router.svelte';
+	import { isMarkerCueTrack } from '@shared/services/syncuprocks/musician/MarkerCue';
+	import { asMarkerCueTrack } from '@shared/parsers/tracks/MarkerCueTrack';
+	import { LogInfo, LogObject } from '@shared/services/Logger';
 
 	interface Props {
 		songId?: number;
@@ -61,11 +64,30 @@
 
 			song = songData;
 			if (!songData.tracks) {
-				console.warn('SongEditor::loadSong() No tracks found for song, initializing empty array');
+				LogWarn('SongEditor::loadSong() No tracks found for song, initializing empty array');
 				song.tracks = [];
 			} else {
-				console.log('SongEditor::loadSong() Tracks loaded:', songData.tracks);
-				tracks = songData.tracks
+				LogObject('info', 'Tracks loaded - parsing & sorting tracks:', songData.tracks);
+				
+				// Convert API tracks to track overrides for local editing, if necessary
+				const newTracks = songData.tracks.map((track) => {
+					if (isMarkerCueTrack(track)) return asMarkerCueTrack(track);
+					return track;
+				})
+				.filter((v): v is Track => !!v)
+				.sort((a, b) => {
+				 	// Marker track should be first if present
+				 	const aIsMarker = isMarkerCueTrack(a);
+				 	const bIsMarker = isMarkerCueTrack(b);
+				 	if (aIsMarker && !bIsMarker) return -1;
+				 	if (!aIsMarker && bIsMarker) return 1;
+
+				 	// Otherwise sort by ID if multiple tracks of same type exist
+				 	return a.id - b.id;
+				}); 
+
+				LogObject('info', `SongEditor::loadSong() Tracks after processing:`, newTracks);
+				tracks = newTracks;
 			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to load song';
@@ -250,6 +272,11 @@
 			loadSong();
 		});
 	});
+
+
+	function LogWarn(arg0: string) {
+		throw new Error('Function not implemented.');
+	}
 </script>
 
 <div class="song-editor">

@@ -7,13 +7,13 @@
 		parseMarkerCueConfiguration,
 		serializeMarkerCueConfiguration,
 		validateMarkerCueDocument,
-		type MarkerCueMarker
+		type CueMarker
 	} from '@shared/services/syncuprocks/musician/MarkerCue';
 
 	interface Props {
 		tracks: Track[];
 		durationMilliseconds: number;
-		markers?: MarkerCueMarker[];
+		markers?: CueMarker[];
 		hasChanges?: boolean;
 		showDetails?: boolean;
 		oncreate?: (track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) => Promise<boolean> | boolean | void;
@@ -202,7 +202,7 @@
 		return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
 	}
 
-	function sortMarkers(nextMarkers: MarkerCueMarker[]): MarkerCueMarker[] {
+	function sortMarkers(nextMarkers: CueMarker[]): CueMarker[] {
 		return nextMarkers
 			.map((marker, index) => ({ marker, index }))
 			.sort((left, right) => left.marker.timeMs - right.marker.timeMs || left.index - right.index)
@@ -277,7 +277,7 @@
 	function endMarkerDrag() {
 		draggingMarkerId = null;
 	}
-	async function createTrack(initialMarkers: MarkerCueMarker[]): Promise<boolean> {
+	async function createTrack(initialMarkers: CueMarker[]): Promise<boolean> {
 		if (!oncreate) return false;
 		try {
 			const created = await oncreate({
@@ -299,7 +299,7 @@
 	}
 
 	async function addMarker() {
-		const marker: MarkerCueMarker = {
+		const marker: CueMarker = {
 			id: createMarkerId(),
 			timeMs: Math.round(playheadMilliseconds),
 			name: 'Cue',

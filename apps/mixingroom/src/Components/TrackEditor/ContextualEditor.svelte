@@ -8,11 +8,11 @@ Based on track type, loads the specific editor into view
 <script lang="ts">
 	import MetronomeTrackEditor from './Editors/MetronomeTrackEditor.svelte';
 	import TextTrackEditor from './Editors/TextTrackEditor.svelte';
-	import MarkerCueDetails from './MarkerCueDetails.svelte';
+	import MarkerCueDetails from './Editors/MarkerCueDetails.svelte';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import {
 		isMarkerCueTrack,
-		type MarkerCueMarker
+		type CueMarker
 	} from '@shared/services/syncuprocks/musician/MarkerCue';
 
 	interface Props {
@@ -21,9 +21,9 @@ Based on track type, loads the specific editor into view
 		loading?: boolean;
 		onchange?: (track: Track, fields: [string]) => void;
 		onrevert?: () => void;
-		cueMarkers?: MarkerCueMarker[];
+		cueMarkers?: CueMarker[];
 		cueDurationMilliseconds?: number;
-		oncueupdate?: (markerId: string, patch: Partial<MarkerCueMarker>) => void;
+		oncueupdate?: (markerId: string, patch: Partial<CueMarker>) => void;
 		oncuedelete?: (markerId: string) => void;
 	}
 

@@ -3,7 +3,7 @@ import { Track } from "./Types";
 export const MARKER_CUE_TRACK_FORMAT = 'MarkerCue';
 export const MARKER_CUE_SCHEMA_VERSION = 1;
 
-export interface MarkerCueMarker {
+export interface CueMarker {
 	id: string;
 	timeMs: number;
 	name: string;
@@ -12,7 +12,7 @@ export interface MarkerCueMarker {
 
 export interface MarkerCueDocument {
 	schemaVersion: typeof MARKER_CUE_SCHEMA_VERSION;
-	markers: MarkerCueMarker[];
+	markers: CueMarker[];
 }
 
 export type MarkerCueParseResult =
@@ -85,7 +85,7 @@ export function parseMarkerCueConfiguration(configuration: string | undefined): 
 	return { ok: true, value: parsed as MarkerCueDocument };
 }
 
-export function serializeMarkerCueConfiguration(markers: MarkerCueMarker[]): string {
+export function serializeMarkerCueConfiguration(markers: CueMarker[]): string {
 	const document: MarkerCueDocument = {
 		schemaVersion: MARKER_CUE_SCHEMA_VERSION,
 		markers
