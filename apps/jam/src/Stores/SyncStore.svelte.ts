@@ -101,8 +101,8 @@ function createSyncStore() {
 	function updateState(patch: Partial<SyncStoreItems>) {
 		update((state) => {
 			const newState = { ...state, ...patch };
-			const songChanged = Object.hasOwn(patch, 'currentSong')
-				&& patch.currentSong?.id !== state.currentSong?.id;
+			const songChanged = Object.hasOwn(patch, 'currentSong') && patch.currentSong?.id !== state.currentSong?.id;
+
 			if (songChanged && !Object.hasOwn(patch, 'currentSongMarkers')) {
 				const markerTracks = (patch.currentSong?.tracks ?? []).filter(isMarkerCueTrack);
 				if (markerTracks.length > 1) {
@@ -115,10 +115,7 @@ function createSyncStore() {
 					newState.currentSongMarkers = undefined;
 					newState.currentSongMarkerError = 'The Marker/Cue track type or format is invalid.';
 				} else {
-					const parsed = parseMarkerCueConfiguration(
-						markerTracks[0].configuration,
-						patch.currentSong?.durationMilliseconds ?? 0
-					);
+					const parsed = parseMarkerCueConfiguration(markerTracks[0].configuration);
 					newState.currentSongMarkers = parsed.ok ? parsed.value.markers : undefined;
 					newState.currentSongMarkerError = parsed.ok ? undefined : parsed.error;
 				}

@@ -1,3 +1,5 @@
+import { Track } from "./Types";
+
 export const MARKER_CUE_TRACK_FORMAT = 'MarkerCue';
 export const MARKER_CUE_SCHEMA_VERSION = 1;
 
@@ -17,21 +19,11 @@ export type MarkerCueParseResult =
 	| { ok: true; value: MarkerCueDocument }
 	| { ok: false; error: string };
 
-export interface MarkerCueTrackLike {
-	type: string;
-	format: string;
-	configuration?: string;
-}
-
-export function isMarkerCueTrack(track: MarkerCueTrackLike): boolean {
+export function isMarkerCueTrack(track: Pick<Track, 'format'>): boolean {
 	return track.format === MARKER_CUE_TRACK_FORMAT;
 }
 
-export function validateMarkerCueDocument(value: unknown, durationMilliseconds: number): string | null {
-	if (!Number.isInteger(durationMilliseconds) || durationMilliseconds < 0) {
-		return 'Song duration must be a non-negative integer.';
-	}
-
+export function validateMarkerCueDocument(value: unknown): string | null {
 	if (!isRecord(value) || value.schemaVersion !== MARKER_CUE_SCHEMA_VERSION || !Array.isArray(value.markers)) {
 		return 'Marker/Cue configuration must have schemaVersion 1 and a markers array.';
 	}
@@ -50,13 +42,14 @@ export function validateMarkerCueDocument(value: unknown, durationMilliseconds: 
 
 		if (typeof marker.timeMs !== 'number'
 			|| !Number.isInteger(marker.timeMs)
-			|| marker.timeMs < 0
-			|| marker.timeMs > durationMilliseconds) {
+			|| marker.timeMs < 0) {
 			return 'Marker times must be within the song duration.';
 		}
+
 		if (marker.timeMs < previousTime) {
 			return 'Markers must be ordered by time.';
 		}
+
 		previousTime = marker.timeMs;
 
 		if (typeof marker.name !== 'string'
@@ -74,41 +67,33 @@ export function validateMarkerCueDocument(value: unknown, durationMilliseconds: 
 	return null;
 }
 
-export function parseMarkerCueConfiguration(configuration: string | undefined, durationMilliseconds: number): MarkerCueParseResult {
-	if (!configuration) {
-		return { ok: false, error: 'Marker/Cue configuration is required.' };
-	}
+export function parseMarkerCueConfiguration(configuration: string | undefined): MarkerCueParseResult {
+	if (!configuration) return { ok: false, error: 'Marker/Cue configuration is required.' };
 
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(configuration);
 	} catch (error) {
-		if (error instanceof SyntaxError) {
-			return { ok: false, error: 'Marker/Cue configuration must be valid JSON.' };
-		}
+		if (error instanceof SyntaxError) return { ok: false, error: 'Marker/Cue configuration must be valid JSON.' };
+
 		throw error;
 	}
 
-	const validationError = validateMarkerCueDocument(parsed, durationMilliseconds);
-	if (validationError) {
-		return { ok: false, error: validationError };
-	}
+	const validationError = validateMarkerCueDocument(parsed);
+	if (validationError) return { ok: false, error: validationError };
 
 	return { ok: true, value: parsed as MarkerCueDocument };
 }
 
-export function serializeMarkerCueConfiguration(
-	markers: MarkerCueMarker[],
-	durationMilliseconds: number
-): string {
+export function serializeMarkerCueConfiguration(markers: MarkerCueMarker[]): string {
 	const document: MarkerCueDocument = {
 		schemaVersion: MARKER_CUE_SCHEMA_VERSION,
 		markers
 	};
-	const validationError = validateMarkerCueDocument(document, durationMilliseconds);
-	if (validationError) {
-		throw new Error(validationError);
-	}
+
+	const validationError = validateMarkerCueDocument(document);
+	if (validationError) throw new Error(validationError);
+
 	return JSON.stringify(document);
 }
 

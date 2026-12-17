@@ -14,7 +14,7 @@
 	let { markers, durationMilliseconds, onupdate, ondelete }: Props = $props();
 
 	const validationError = $derived(
-		validateMarkerCueDocument({ schemaVersion: 1, markers }, durationMilliseconds)
+		validateMarkerCueDocument({ schemaVersion: 1, markers })
 	);
 </script>
 
