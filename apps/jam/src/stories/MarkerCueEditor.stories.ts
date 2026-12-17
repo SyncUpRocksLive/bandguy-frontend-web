@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/svelte';
-import MarkerCueEditorStory from './MarkerCueEditorStory.svelte';
+import TopDetailEditorStory from './TopDetailEditorStory.svelte';
 
 const meta = {
 	title: 'Mixing Room/Marker Cue Editor',
-	component: MarkerCueEditorStory,
+	component: TopDetailEditorStory,
 	args: {
 		scenario: 'empty'
 	},
@@ -16,7 +16,7 @@ const meta = {
 	parameters: {
 		layout: 'fullscreen'
 	}
-} satisfies Meta<typeof MarkerCueEditorStory>;
+} satisfies Meta<typeof TopDetailEditorStory>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

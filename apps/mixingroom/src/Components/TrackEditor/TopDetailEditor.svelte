@@ -34,6 +34,7 @@
 	const markerTrack = $derived(markerCueCandidates.find(isMarkerCueTrack));
 	const markerTrackError = $derived.by(() => {
 		if (markerCueCandidates.length > 1) return 'Multiple Marker/Cue tracks were found for this song.';
+
 		if (markerCueCandidates.length === 1 && !isMarkerCueTrack(markerCueCandidates[0])) {
 			return 'The Marker/Cue track has an unsupported type and format combination.';
 		}
@@ -139,7 +140,7 @@
 			return;
 		}
 
-		const result = parseMarkerCueConfiguration(configuration, durationMilliseconds);
+		const result = parseMarkerCueConfiguration(configuration);
 		if (!result.ok) {
 			markers = [];
 			error = result.error;
@@ -152,7 +153,7 @@
 
 	const validationError = $derived(
 		markerTrack
-			? validateMarkerCueDocument({ schemaVersion: 1, markers }, durationMilliseconds)
+			? validateMarkerCueDocument({ schemaVersion: 1, markers })
 			: null
 	);
 	const timelineSegments = $derived.by(() => {
@@ -284,7 +285,7 @@
 				type: TrackType.Global,
 				format: MARKER_CUE_TRACK_FORMAT,
 				versionNumber: undefined,
-				configuration: serializeMarkerCueConfiguration(initialMarkers, durationMilliseconds)
+				configuration: serializeMarkerCueConfiguration(initialMarkers)
 			});
 			if (created === false) {
 				error = 'Unable to create the Marker/Cue track.';
@@ -335,7 +336,7 @@
 
 	function discardChanges() {
 		if (!markerTrack) return;
-		const result = parseMarkerCueConfiguration(markerTrack.configuration, durationMilliseconds);
+		const result = parseMarkerCueConfiguration(markerTrack.configuration);
 		if (!result.ok) {
 			error = result.error;
 			return;
@@ -354,7 +355,7 @@
 		try {
 			const updatedTrack = {
 				...markerTrack,
-				configuration: serializeMarkerCueConfiguration(markers, durationMilliseconds)
+				configuration: serializeMarkerCueConfiguration(markers)
 			};
 			if (await onsave(updatedTrack)) {
 				loadedConfiguration = updatedTrack.configuration;

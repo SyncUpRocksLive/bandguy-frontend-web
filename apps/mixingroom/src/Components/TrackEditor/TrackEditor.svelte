@@ -2,7 +2,7 @@
 	import TrackStack from './TrackStack.svelte';
 	import ContextualEditor from './ContextualEditor.svelte';
 	import AddTrackModal from './AddTrackModal.svelte';
-	import MarkerCueEditor from './MarkerCueEditor.svelte';
+	import TopDetailEditor from './TopDetailEditor.svelte';
 	import {
 		MARKER_CUE_TRACK_FORMAT,
 		type MarkerCueMarker
@@ -127,7 +127,7 @@
 		</div>
 	{/if}
 
-	<MarkerCueEditor
+	<TopDetailEditor
 		{tracks}
 		durationMilliseconds={songDurationMilliseconds}
 		bind:markers={cueMarkers}
