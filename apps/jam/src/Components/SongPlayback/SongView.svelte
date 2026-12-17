@@ -105,10 +105,6 @@
 		</div>
 	{/if}
 
-	{#if $syncStore.currentSongMarkerError}
-		<p class="marker-error" role="alert">Marker/Cue data: {$syncStore.currentSongMarkerError}</p>
-	{/if}
-
 	{#if $syncStore.currentSongMarkers?.length}
 		<div class="marker-controls" aria-label="Song markers and cues">
 			<button

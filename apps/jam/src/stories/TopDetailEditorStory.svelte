@@ -44,8 +44,7 @@
 			format: 'MarkerCue',
 			createdAtMsUtc: 0,
 			configuration: serializeMarkerCueConfiguration(
-				scenario === 'seeded' ? seededMarkers : [],
-				durationMilliseconds
+				scenario === 'seeded' ? seededMarkers : []
 			)
 		};
 

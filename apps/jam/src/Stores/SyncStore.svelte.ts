@@ -2,7 +2,7 @@ import { SongPlayStatus } from '@/Types/Types';
 import type { Song, Track } from '@shared/services/syncuprocks/musician/Types';
 import { writable } from 'svelte/store';
 import { CreateSongCache } from '@/Support/Caches/SongCache';
-import { LogInfo, LogVerbose } from '@shared/services/Logger';
+import { LogError, LogInfo, LogVerbose } from '@shared/services/Logger';
 import { getFilesetDataByVersion } from '@shared/services/syncuprocks/musician/Api';
 import { lyricsParser } from '@shared/parsers/lyrics/LyricsFileParser';
 import type { Lyric } from '@shared/parsers/lyrics/Lyrics';
@@ -43,7 +43,6 @@ export interface SyncStoreItems {
 	currentSongTracks?: TrackState[];
 	/** Song-level cue markers */
 	currentSongMarkers?: Marker[];
-	currentSongMarkerError?: string;
 	/** Current millisecond time of select song */
 	playbackTimeMilliseconds: number;
 	/** If song is playing */
@@ -107,17 +106,15 @@ function createSyncStore() {
 				const markerTracks = (patch.currentSong?.tracks ?? []).filter(isMarkerCueTrack);
 				if (markerTracks.length > 1) {
 					newState.currentSongMarkers = undefined;
-					newState.currentSongMarkerError = 'This song has more than one Marker/Cue track.';
+					LogError(`Song ${patch.currentSong?.name} has more than one Marker/Cue track.`);
 				} else if (markerTracks.length === 0) {
 					newState.currentSongMarkers = undefined;
-					newState.currentSongMarkerError = undefined;
 				} else if (!isMarkerCueTrack(markerTracks[0])) {
 					newState.currentSongMarkers = undefined;
-					newState.currentSongMarkerError = 'The Marker/Cue track type or format is invalid.';
+					LogError(`Song ${patch.currentSong?.name} has an invalid Marker/Cue track.`);
 				} else {
 					const parsed = parseMarkerCueConfiguration(markerTracks[0].configuration);
 					newState.currentSongMarkers = parsed.ok ? parsed.value.markers : undefined;
-					newState.currentSongMarkerError = parsed.ok ? undefined : parsed.error;
 				}
 			}
 			return newState;
