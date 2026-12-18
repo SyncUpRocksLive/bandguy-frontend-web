@@ -297,9 +297,9 @@
 				configuration: serializeMarkerCueConfiguration(markers)
 			};
 
-			console.table(primaryCueTrack);
-			console.table(primaryCueTrack.markers);
-			console.table(updatedTrack);
+			//console.table(primaryCueTrack);
+			//console.table(primaryCueTrack.markers);
+			//console.table(updatedTrack);
 			if (await onsave(updatedTrack)) {
 				primaryCueTrack.hasChanges = false;
 			} else {

@@ -38,6 +38,13 @@
 		tracks.find(track => track.format === MARKER_CUE_TRACK_FORMAT) as MarkerCueTrack
 	);
 
+	// If/when the primary cue changed, and it was selected, update the selectedTrack reference to the new primary cue track
+	$effect(() => {
+		if (primaryMarkerCueTrack && selectedTrack?.id === primaryMarkerCueTrack.id) {
+			selectedTrack = primaryMarkerCueTrack;
+		}
+	});
+
 	function selectTrack(track: Track) {
 		if (hasChanges && selectedTrack) {
 			const confirmed = confirm('You have unsaved changes. Do you want to discard them?');
