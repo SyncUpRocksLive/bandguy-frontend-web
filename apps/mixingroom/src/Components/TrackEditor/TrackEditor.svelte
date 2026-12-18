@@ -8,6 +8,7 @@
 		MARKER_CUE_TRACK_FORMAT,
 		type CueMarker
 	 } from '@shared/parsers/tracks/MarkerCueTrack';
+	import { LogInfo } from '@shared/services/Logger';
 
 	interface Props {
 		tracks?: Track[];
@@ -31,34 +32,11 @@
 
 	let selectedTrack: Track | null = $state(null);
 	let originalTrack: Track | null = $state(null);
-	let cueMarkers: CueMarker[] = $state([]);
-	let cueHasChanges = $state(false);
 	let showAddTrackModal = $state(false);
 	let hasChanges = $state(false);
 	const primaryMarkerCueTrack = $derived(
 		tracks.find(track => track.format === MARKER_CUE_TRACK_FORMAT) as MarkerCueTrack
 	);
-
-	function sortCueMarkers(markers: CueMarker[]): CueMarker[] {
-		return markers
-			.map((marker, index) => ({ marker, index }))
-			.sort((left, right) => left.marker.timeMs - right.marker.timeMs || left.index - right.index)
-			.map(({ marker }) => marker);
-	}
-
-	function handleCueMarkerUpdate(markerId: string, patch: Partial<CueMarker>) {
-		if (!cueMarkers.some(marker => marker.id === markerId)) return;
-		cueMarkers = sortCueMarkers(cueMarkers.map(marker =>
-			marker.id === markerId ? { ...marker, ...patch } : marker
-		));
-		cueHasChanges = true;
-	}
-
-	function handleCueMarkerDelete(markerId: string) {
-		if (!cueMarkers.some(marker => marker.id === markerId)) return;
-		cueMarkers = cueMarkers.filter(marker => marker.id !== markerId);
-		cueHasChanges = true;
-	}
 
 	function selectTrack(track: Track) {
 		if (hasChanges && selectedTrack) {
@@ -130,7 +108,6 @@
 	<TopDetailEditor
 		primaryCueTrack={primaryMarkerCueTrack}
 		durationMilliseconds={songDurationMilliseconds}
-		bind:hasChanges={cueHasChanges}
 		showDetails={selectedTrack !== null && selectedTrack.format === MARKER_CUE_TRACK_FORMAT}
 		oncreate={oncreatetrack}
 		onsave={onsavetrack}
@@ -154,11 +131,7 @@
 				bind:loading={loading}
 				onchange={handleTrackChange}
 				onrevert={handleRevert}
-				//{cueMarkers}
-				primaryCueTrack={primaryMarkerCueTrack}
 				cueDurationMilliseconds={songDurationMilliseconds}
-				oncueupdate={handleCueMarkerUpdate}
-				oncuedelete={handleCueMarkerDelete}
 			/>
 		{:else}
 			<div class="no-selection">

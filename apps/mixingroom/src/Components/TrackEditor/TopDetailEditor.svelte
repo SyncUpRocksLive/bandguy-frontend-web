@@ -12,7 +12,6 @@
 	interface Props {
 		primaryCueTrack: MarkerCueTrack | undefined;
 		durationMilliseconds: number;
-		hasChanges?: boolean;
 		showDetails?: boolean;
 		oncreate?: (track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) => Promise<boolean> | boolean | void;
 		onsave?: (track: Track) => Promise<boolean>;
@@ -21,7 +20,6 @@
 	let {
 		primaryCueTrack,
 		durationMilliseconds,
-		hasChanges = $bindable(false),
 		showDetails = false,
 		oncreate,
 		onsave
@@ -173,7 +171,7 @@
 	}
 
 	function moveMarker(event: PointerEvent & { currentTarget: HTMLButtonElement }, markerId: string) {
-		if (draggingMarkerId !== markerId || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+		if (!primaryCueTrack || draggingMarkerId !== markerId || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
 
 		const timeline = event.currentTarget.closest('.timeline');
 		if (!timeline || durationMilliseconds <= 0) return;
@@ -186,7 +184,7 @@
 
 		// Mutate just the number in-place so the DOM element doesn't reorder mid-drag
 		marker.timeMs = timeMs;
-		hasChanges = true;
+		primaryCueTrack.hasChanges = true;
 		error = null;
 	}
 
@@ -203,7 +201,7 @@
 		//primaryCueTrack.markers.sort((a, b) => a.timeMs - b.timeMs);
 		//markers.map(candidate => candidate.id === markerId ? { ...candidate, timeMs } : candidate)
 
-		hasChanges = true;
+		primaryCueTrack.hasChanges = true;
 		error = null;
 	}
 
@@ -260,7 +258,7 @@
 
 		primaryCueTrack.markers.push(marker);
 		primaryCueTrack.markers.sort((a, b) => a.timeMs - b.timeMs);
-		hasChanges = true;
+		primaryCueTrack.hasChanges = true;
 		error = null;
 
 		if (showDetails) {
@@ -283,12 +281,12 @@
 		const sorted = [...result.value.markers].sort((a, b) => a.timeMs - b.timeMs);
 		primaryCueTrack.markers.splice(0, primaryCueTrack.markers.length, ...sorted);
 
-		hasChanges = false;
+		primaryCueTrack.hasChanges = false;
 		error = null;
 	}
 
 	async function saveChanges() {
-		if (!primaryCueTrack || !onsave || !hasChanges) return;
+		if (!primaryCueTrack || !onsave || !primaryCueTrack.hasChanges) return;
 
 		isSaving = true;
 		error = null;
@@ -303,7 +301,7 @@
 			console.table(primaryCueTrack.markers);
 			console.table(updatedTrack);
 			if (await onsave(updatedTrack)) {
-				hasChanges = false;
+				primaryCueTrack.hasChanges = false;
 			} else {
 				error = 'Unable to save Marker/Cue changes.';
 			}
@@ -341,7 +339,7 @@
 		>
 			<span aria-hidden="true">+</span>
 		</button>
-		{#if hasChanges}
+		{#if primaryCueTrack?.hasChanges}
 			<button type="button" class="text-button" disabled={isSaving} onclick={discardChanges}>Discard</button>
 			<button
 				type="button"

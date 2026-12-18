@@ -1,6 +1,5 @@
 <script lang="ts">
 	import {
-		validateMarkerCueDocument,
 		type CueMarker,
 		type MarkerCueTrack
 	} from '@shared/parsers/tracks/MarkerCueTrack';
@@ -8,13 +7,25 @@
 	interface Props {
 		cueTrack: MarkerCueTrack;
 		durationMilliseconds: number;
-		onupdate?: (markerId: string, patch: Partial<CueMarker>) => void;
-		ondelete?: (markerId: string) => void;
 	}
 
-	let { cueTrack, durationMilliseconds, onupdate, ondelete }: Props = $props();
+	// TODO: Fix this editor getting out of sync on SAVE / Discard
+
+	let { cueTrack, durationMilliseconds }: Props = $props();
 
 	let markers = $derived.by(() => cueTrack.markers ?? []);
+
+	function handleDelete(marker: CueMarker) {
+		if (!cueTrack) return;
+		const index = cueTrack.markers.findIndex(m => m === marker);
+		if (index === -1) {
+			console.warn(`MarkerCueDetails: Marker not found in cueTrack.`);
+			return;
+		}
+
+		cueTrack.markers.splice(index, 1);
+		cueTrack.hasChanges = true;
+	}
 
 </script>
 
@@ -34,7 +45,24 @@
 						maxlength="10"
 						value={marker.name}
 						aria-label="Marker {index + 1} name"
-						oninput={(event) => onupdate?.(marker.id, { name: event.currentTarget.value })}
+						onchange={(event) => {
+							const nextName = event.currentTarget.value.trim();
+							if (nextName && nextName !== marker.name) {
+								marker.name = nextName;
+								cueTrack.hasChanges = true;
+							} else {
+								event.currentTarget.value = marker.name;
+							}
+						}}
+						onkeydown={(event) => {
+							if (event.key === 'Enter') {
+								event.preventDefault();
+								event.currentTarget.blur();
+							} else if (event.key === 'Escape') {
+								event.currentTarget.value = marker.name;
+								event.currentTarget.blur();
+							}
+						}}
 					/>
 				</label>
 				<label>
@@ -46,7 +74,24 @@
 						step="1"
 						value={marker.timeMs}
 						aria-label="Marker {index + 1} time in milliseconds"
-						oninput={(event) => onupdate?.(marker.id, { timeMs: event.currentTarget.valueAsNumber })}
+						onchange={(event) => {
+							const nextValue = event.currentTarget.valueAsNumber;
+							if (nextValue !== marker.timeMs) {
+								marker.timeMs = nextValue;
+								cueTrack.hasChanges = true;
+							} else {
+								event.currentTarget.value = String(marker.timeMs);
+							}
+						}}
+						onkeydown={(event) => {
+							if (event.key === 'Enter') {
+								event.preventDefault();
+								event.currentTarget.blur();
+							} else if (event.key === 'Escape') {
+								event.currentTarget.value = String(marker.timeMs);
+								event.currentTarget.blur();
+							}
+						}}
 					/>
 				</label>
 				<label class="color-field">
@@ -55,14 +100,17 @@
 						type="color"
 						value={marker.color}
 						aria-label="Marker {index + 1} color"
-						oninput={(event) => onupdate?.(marker.id, { color: event.currentTarget.value })}
+						onchange={(event) => {
+							marker.color = event.currentTarget.value;
+							cueTrack.hasChanges = true;
+						}}
 					/>
 				</label>
 				<button
 					type="button"
 					class="delete-button"
 					aria-label="Delete marker {marker.name}"
-					onclick={() => ondelete?.(marker.id)}
+					onclick={() => handleDelete(marker)}
 				>
 					Delete
 				</button>

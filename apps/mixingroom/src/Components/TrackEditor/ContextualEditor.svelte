@@ -12,7 +12,6 @@ Based on track type, loads the specific editor into view
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { type MarkerCueTrack,
 		isMarkerCueTrack,
-		type CueMarker
 	 } from '@shared/parsers/tracks/MarkerCueTrack';
 
 	interface Props {
@@ -21,10 +20,7 @@ Based on track type, loads the specific editor into view
 		loading?: boolean;
 		onchange?: (track: Track, fields: [string]) => void;
 		onrevert?: () => void;
-		primaryCueTrack: MarkerCueTrack | undefined;
 		cueDurationMilliseconds?: number;
-		oncueupdate?: (markerId: string, patch: Partial<CueMarker>) => void;
-		oncuedelete?: (markerId: string) => void;
 	}
 
 	let { 
@@ -33,13 +29,8 @@ Based on track type, loads the specific editor into view
 		loading = $bindable(false), 
 		onchange,
 		onrevert,
-		primaryCueTrack,
 		cueDurationMilliseconds = 0,
-		oncueupdate,
-		oncuedelete
 	}: Props = $props();
-
-	let markers = $derived.by(() => primaryCueTrack?.markers ?? []);
 
 	function handleSave() {
 		if (loading || !hasChanges) {
@@ -104,8 +95,6 @@ Based on track type, loads the specific editor into view
 			<MarkerCueDetails
 				cueTrack={track as MarkerCueTrack}
 				durationMilliseconds={cueDurationMilliseconds}
-				onupdate={oncueupdate}
-				ondelete={oncuedelete}
 			/>
 		{:else if track.format === 'metronome'}
 			<!-- <MetronomeTrackEditor {track} {onchange} /> -->

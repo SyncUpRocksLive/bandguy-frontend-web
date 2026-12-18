@@ -27,6 +27,7 @@ export function isMarkerCueTrack(track: Pick<Track, 'format'>): boolean {
 export interface MarkerCueTrack extends Track {
 	format: typeof MARKER_CUE_TRACK_FORMAT;
     markers: CueMarker[];
+	hasChanges: boolean;
 }
 
 export function validateMarkerCueDocument(value: unknown): string | null {
@@ -124,7 +125,7 @@ export function asMarkerCueTrack(track: Track): MarkerCueTrack | undefined {
 
     const parsed = parseMarkerCueConfiguration(track.configuration);
     if (parsed.ok) {
-        return { ...track, markers: parsed.value.markers } as MarkerCueTrack;
+        return { ...track, markers: parsed.value.markers, hasChanges: false } as MarkerCueTrack;
     }
 
     LogError(`Failed to parse MarkerCue configuration for track ${track.id}: ${parsed.error}`);
