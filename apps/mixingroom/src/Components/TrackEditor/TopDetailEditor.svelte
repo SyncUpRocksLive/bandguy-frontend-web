@@ -1,19 +1,17 @@
 <script lang="ts">
 	import { onDestroy, tick } from 'svelte';
 	import { TrackType, type Track } from '@shared/services/syncuprocks/musician/Types';
-	import {
-		isMarkerCueTrack,
+	import { type MarkerCueTrack,
 		MARKER_CUE_TRACK_FORMAT,
 		parseMarkerCueConfiguration,
 		serializeMarkerCueConfiguration,
-		validateMarkerCueDocument,
 		type CueMarker
-	} from '@shared/services/syncuprocks/musician/MarkerCue';
+	 } from '@shared/parsers/tracks/MarkerCueTrack';
+	import { LogError, LogInfo, LogObject } from '@shared/services/Logger';
 
 	interface Props {
-		tracks: Track[];
+		primaryCueTrack: MarkerCueTrack | undefined;
 		durationMilliseconds: number;
-		markers?: CueMarker[];
 		hasChanges?: boolean;
 		showDetails?: boolean;
 		oncreate?: (track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) => Promise<boolean> | boolean | void;
@@ -21,35 +19,23 @@
 	}
 
 	let {
-		tracks,
+		primaryCueTrack,
 		durationMilliseconds,
-		markers = $bindable([]),
 		hasChanges = $bindable(false),
 		showDetails = false,
 		oncreate,
 		onsave
 	}: Props = $props();
 
-	const markerCueCandidates = $derived(tracks.filter(track => track.format === MARKER_CUE_TRACK_FORMAT));
-	const markerTrack = $derived(markerCueCandidates.find(isMarkerCueTrack));
-	const markerTrackError = $derived.by(() => {
-		if (markerCueCandidates.length > 1) return 'Multiple Marker/Cue tracks were found for this song.';
-
-		if (markerCueCandidates.length === 1 && !isMarkerCueTrack(markerCueCandidates[0])) {
-			return 'The Marker/Cue track has an unsupported type and format combination.';
-		}
-		return null;
-	});
+	let markers = $derived.by(() => primaryCueTrack?.markers ?? []);
 
 	const cueColors = [
 		'#3366CC', '#E4572E', '#2A9D8F', '#8E5EA2', '#D4A017',
 		'#3973AC', '#C44569', '#588157', '#7B6D8D', '#B5651D'
 	];
-	let loadedTrackId = $state<number | undefined>();
-	let loadedConfiguration = $state<string | undefined>();
+
 	let error = $state<string | null>(null);
 	let isSaving = $state(false);
-	let statusMessage = $state('');
 	let hoveredCueName = $state('');
 	let hoveredCuePosition = $state(0);
 	let draggingMarkerId = $state<string | null>(null);
@@ -57,15 +43,6 @@
 	let isPlaying = $state(false);
 	let animationFrameId: number | undefined;
 	let previousFrameTime: number | undefined;
-	let markerIdSequence = 0;
-
-	function createMarkerId(): string {
-		const randomUuid = globalThis.crypto?.randomUUID?.();
-		if (randomUuid) return randomUuid;
-
-		markerIdSequence += 1;
-		return `marker-${Date.now().toString(36)}-${markerIdSequence.toString(36)}-${Math.random().toString(36).slice(2)}`;
-	}
 
 	function getUniqueCueColor(): string {
 		const usedColors = new Set(markers.map(marker => marker.color.toUpperCase()));
@@ -126,36 +103,6 @@
 		if (durationMilliseconds <= 0 && isPlaying) stopPlayback();
 	});
 
-	$effect(() => {
-		const trackId = markerTrack?.id;
-		const configuration = markerTrack?.configuration;
-		if (trackId === loadedTrackId && configuration === loadedConfiguration) return;
-
-		loadedTrackId = trackId;
-		loadedConfiguration = configuration;
-		hasChanges = false;
-		if (!markerTrack) {
-			markers = [];
-			error = null;
-			return;
-		}
-
-		const result = parseMarkerCueConfiguration(configuration);
-		if (!result.ok) {
-			markers = [];
-			error = result.error;
-			return;
-		}
-
-		markers = structuredClone(result.value.markers);
-		error = null;
-	});
-
-	const validationError = $derived(
-		markerTrack
-			? validateMarkerCueDocument({ schemaVersion: 1, markers })
-			: null
-	);
 	const timelineSegments = $derived.by(() => {
 		const scale = Math.max(durationMilliseconds, 1);
 		if (markers.length === 0) {
@@ -202,13 +149,6 @@
 		return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
 	}
 
-	function sortMarkers(nextMarkers: CueMarker[]): CueMarker[] {
-		return nextMarkers
-			.map((marker, index) => ({ marker, index }))
-			.sort((left, right) => left.marker.timeMs - right.marker.timeMs || left.index - right.index)
-			.map(({ marker }) => marker);
-	}
-
 	function handleTimelinePointerMove(event: PointerEvent & { currentTarget: HTMLDivElement }) {
 		if (durationMilliseconds <= 0) return;
 
@@ -241,30 +181,30 @@
 		const bounds = timeline.getBoundingClientRect();
 		const position = Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width));
 		const timeMs = Math.round(position * durationMilliseconds);
-		const marker = markers.find(candidate => candidate.id === markerId);
+		const marker = primaryCueTrack?.markers.find(candidate => candidate.id === markerId);
 		if (!marker || marker.timeMs === timeMs) return;
 
-		markers = sortMarkers(markers.map(candidate =>
-			candidate.id === markerId ? { ...candidate, timeMs } : candidate
-		));
+		// Mutate just the number in-place so the DOM element doesn't reorder mid-drag
+		marker.timeMs = timeMs;
 		hasChanges = true;
 		error = null;
-		statusMessage = `Moved ${marker.name} to ${formatTime(timeMs)}.`;
 	}
 
 	function nudgeMarker(markerId: string, amount: number) {
+		if (!primaryCueTrack) return;
+
 		const marker = markers.find(candidate => candidate.id === markerId);
 		if (!marker) return;
 
 		const timeMs = Math.min(durationMilliseconds, Math.max(0, marker.timeMs + amount));
 		if (timeMs === marker.timeMs) return;
 
-		markers = sortMarkers(markers.map(candidate =>
-			candidate.id === markerId ? { ...candidate, timeMs } : candidate
-		));
+		// TODO: Handle keyboard nudge
+		//primaryCueTrack.markers.sort((a, b) => a.timeMs - b.timeMs);
+		//markers.map(candidate => candidate.id === markerId ? { ...candidate, timeMs } : candidate)
+
 		hasChanges = true;
 		error = null;
-		statusMessage = `Moved ${marker.name} to ${formatTime(timeMs)}.`;
 	}
 
 	function handleMarkerKeydown(event: KeyboardEvent, markerId: string) {
@@ -275,8 +215,12 @@
 	}
 
 	function endMarkerDrag() {
+		if (draggingMarkerId && primaryCueTrack) {
+			primaryCueTrack.markers.sort((a, b) => a.timeMs - b.timeMs)
+		}
 		draggingMarkerId = null;
 	}
+	
 	async function createTrack(initialMarkers: CueMarker[]): Promise<boolean> {
 		if (!oncreate) return false;
 		try {
@@ -285,8 +229,8 @@
 				type: TrackType.Global,
 				format: MARKER_CUE_TRACK_FORMAT,
 				versionNumber: undefined,
-				configuration: serializeMarkerCueConfiguration(initialMarkers)
-			});
+				configuration: serializeMarkerCueConfiguration(initialMarkers)});
+
 			if (created === false) {
 				error = 'Unable to create the Marker/Cue track.';
 				return false;
@@ -299,26 +243,25 @@
 	}
 
 	async function addMarker() {
+		const nextId = `${markers.length + 1}`;
 		const marker: CueMarker = {
-			id: createMarkerId(),
+			id: nextId,
 			timeMs: Math.round(playheadMilliseconds),
-			name: 'Cue',
+			name: `Cue ${nextId}`,
 			color: getUniqueCueColor()
 		};
 
-		if (!markerTrack) {
+		if (!primaryCueTrack) {
+			LogInfo('Creating new Marker/Cue track with initial cue');
 			error = null;
-			statusMessage = '';
-			if (await createTrack([marker])) {
-				statusMessage = `Cue track created at ${formatTime(marker.timeMs)}.`;
-			}
+			await createTrack([marker]);
 			return;
-		}
+		}		
 
-		markers = sortMarkers([...markers, marker]);
+		primaryCueTrack.markers.push(marker);
+		primaryCueTrack.markers.sort((a, b) => a.timeMs - b.timeMs);
 		hasChanges = true;
 		error = null;
-		statusMessage = `Cue added at ${formatTime(marker.timeMs)}.`;
 
 		if (showDetails) {
 			await tick();
@@ -328,44 +271,45 @@
 		}
 	}
 
-	function deleteMarker(markerId: string) {
-		markers = markers.filter(marker => marker.id !== markerId);
-		hasChanges = true;
-		error = null;
-	}
-
 	function discardChanges() {
-		if (!markerTrack) return;
-		const result = parseMarkerCueConfiguration(markerTrack.configuration);
+		if (!primaryCueTrack) return;
+		// Reset markers to the original configuration from the primary cue track
+		const result = parseMarkerCueConfiguration(primaryCueTrack.configuration);
 		if (!result.ok) {
 			error = result.error;
 			return;
 		}
-		markers = structuredClone(result.value.markers);
+
+		const sorted = [...result.value.markers].sort((a, b) => a.timeMs - b.timeMs);
+		primaryCueTrack.markers.splice(0, primaryCueTrack.markers.length, ...sorted);
+
 		hasChanges = false;
 		error = null;
-		statusMessage = 'Cue changes discarded.';
 	}
 
 	async function saveChanges() {
-		if (!markerTrack || !onsave || validationError || !hasChanges) return;
+		if (!primaryCueTrack || !onsave || !hasChanges) return;
 
 		isSaving = true;
 		error = null;
 		try {
+
 			const updatedTrack = {
-				...markerTrack,
+				...primaryCueTrack,
 				configuration: serializeMarkerCueConfiguration(markers)
 			};
+
+			console.table(primaryCueTrack);
+			console.table(primaryCueTrack.markers);
+			console.table(updatedTrack);
 			if (await onsave(updatedTrack)) {
-				loadedConfiguration = updatedTrack.configuration;
 				hasChanges = false;
-				statusMessage = 'Cue changes saved.';
 			} else {
 				error = 'Unable to save Marker/Cue changes.';
 			}
 		} catch (saveError) {
 			error = saveError instanceof Error ? saveError.message : 'Unable to save Marker/Cue changes.';
+			LogError(`Error saving Marker/Cue track ${saveError}`);
 		} finally {
 			isSaving = false;
 		}
@@ -390,7 +334,7 @@
 		<button
 			type="button"
 			class="add-button"
-			disabled={isSaving || (!markerTrack && !oncreate)}
+			disabled={isSaving || (!primaryCueTrack && !oncreate)}
 			aria-label={`Add cue at ${formatTime(playheadMilliseconds)}`}
 			title={`Add cue at ${formatTime(playheadMilliseconds)}`}
 			onclick={addMarker}
@@ -402,7 +346,7 @@
 			<button
 				type="button"
 				class="save-button"
-				disabled={!onsave || !!validationError || isSaving}
+				disabled={!onsave || isSaving}
 				onclick={saveChanges}
 			>
 				{isSaving ? 'Saving…' : 'Save'}
@@ -475,18 +419,9 @@
 			disabled={durationMilliseconds <= 0}
 			oninput={(event) => {
 				playheadMilliseconds = event.currentTarget.valueAsNumber;
-				statusMessage = `Preview position ${formatTime(playheadMilliseconds)}.`;
 			}}
 		/>
 	</div>
-
-	{#if markerTrackError}
-		<p class="error" role="alert">{markerTrackError}</p>
-	{:else if error}
-		<p class="error" role="alert">{error}</p>
-	{/if}
-	<p class="visually-hidden" role="status">{statusMessage}</p>
-
 </section>
 
 <style>

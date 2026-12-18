@@ -10,7 +10,7 @@ Model dialog used to add new tracks to a song
 	import {
 		createEmptyMarkerCueConfiguration,
 		MARKER_CUE_TRACK_FORMAT
-	} from '@shared/services/syncuprocks/musician/MarkerCue';
+	} from '@shared/parsers/tracks/MarkerCueTrack';
 
 	interface Props {
 		oncreate?: (track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) => void;

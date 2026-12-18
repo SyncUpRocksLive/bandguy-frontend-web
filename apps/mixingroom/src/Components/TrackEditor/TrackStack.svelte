@@ -1,7 +1,7 @@
 <script lang="ts">
 	import TrackCard from './TrackCard.svelte';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
-	import { MARKER_CUE_TRACK_FORMAT } from '@shared/services/syncuprocks/musician/MarkerCue';
+	import { MARKER_CUE_TRACK_FORMAT } from '@shared/parsers/tracks/MarkerCueTrack';
 
 	interface Props {
 		tracks?: Track[];

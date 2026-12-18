@@ -6,9 +6,8 @@
 	import type { Song, Track } from '@shared/services/syncuprocks/musician/Types';
 	import { tick, untrack } from 'svelte';
 	import { router } from '@/Router.svelte';
-	import { isMarkerCueTrack } from '@shared/services/syncuprocks/musician/MarkerCue';
-	import { asMarkerCueTrack } from '@shared/parsers/tracks/MarkerCueTrack';
-	import { LogInfo, LogObject } from '@shared/services/Logger';
+	import { isMarkerCueTrack, asMarkerCueTrack } from '@shared/parsers/tracks/MarkerCueTrack';
+	import { LogObject } from '@shared/services/Logger';
 
 	interface Props {
 		songId?: number;
@@ -27,6 +26,28 @@
 	let editDuration = $state(0);
 
 	// Initialize: Fetch song and tracks
+
+	function sortFilterTracks(tracks: Track[]): Track[] {
+		// Convert API tracks to track overrides for local editing, if necessary
+		const newTracks = tracks.map((track) => {
+			if (isMarkerCueTrack(track)) return asMarkerCueTrack(track);
+			return track;
+		})
+		.filter((v): v is Track => !!v)
+		.sort((a, b) => {
+			// Marker track should be first if present
+			const aIsMarker = isMarkerCueTrack(a);
+			const bIsMarker = isMarkerCueTrack(b);
+			if (aIsMarker && !bIsMarker) return -1;
+			if (!aIsMarker && bIsMarker) return 1;
+
+			// Otherwise sort by ID if multiple tracks of same type exist
+			return a.id - b.id;
+		});
+
+		return newTracks;
+	}
+
 	async function loadSong() {
 		if (!songId || songId <= 0) {
 			console.log(`SongEditor::loadSong() NULL SONG - setting default song state`);
@@ -69,22 +90,7 @@
 			} else {
 				LogObject('info', 'Tracks loaded - parsing & sorting tracks:', songData.tracks);
 				
-				// Convert API tracks to track overrides for local editing, if necessary
-				const newTracks = songData.tracks.map((track) => {
-					if (isMarkerCueTrack(track)) return asMarkerCueTrack(track);
-					return track;
-				})
-				.filter((v): v is Track => !!v)
-				.sort((a, b) => {
-				 	// Marker track should be first if present
-				 	const aIsMarker = isMarkerCueTrack(a);
-				 	const bIsMarker = isMarkerCueTrack(b);
-				 	if (aIsMarker && !bIsMarker) return -1;
-				 	if (!aIsMarker && bIsMarker) return 1;
-
-				 	// Otherwise sort by ID if multiple tracks of same type exist
-				 	return a.id - b.id;
-				}); 
+				const newTracks = sortFilterTracks(songData.tracks);
 
 				LogObject('info', `SongEditor::loadSong() Tracks after processing:`, newTracks);
 				tracks = newTracks;
@@ -134,7 +140,7 @@
 				return false;
 			}
 
-			tracks = tracks.map(existing => existing.id === result.value.id ? result.value : existing);
+			tracks = sortFilterTracks(tracks.map(existing => existing.id === result.value.id ? result.value : existing));
 			return true;
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to save track';
@@ -192,7 +198,7 @@
 
 			console.log('SongEditor::handleCreateTrack() Track created successfully, combined new track:', finalNewTrack);
 
-			tracks = [...tracks, finalNewTrack];
+			tracks = sortFilterTracks([...tracks, finalNewTrack]);
 
 			updateRouteOnNewSong();
 			return true;

@@ -1,21 +1,21 @@
 <script lang="ts">
 	import {
 		validateMarkerCueDocument,
-		type CueMarker
-	} from '@shared/services/syncuprocks/musician/MarkerCue';
+		type CueMarker,
+		type MarkerCueTrack
+	} from '@shared/parsers/tracks/MarkerCueTrack';
 
 	interface Props {
-		markers: CueMarker[];
+		cueTrack: MarkerCueTrack;
 		durationMilliseconds: number;
 		onupdate?: (markerId: string, patch: Partial<CueMarker>) => void;
 		ondelete?: (markerId: string) => void;
 	}
 
-	let { markers, durationMilliseconds, onupdate, ondelete }: Props = $props();
+	let { cueTrack, durationMilliseconds, onupdate, ondelete }: Props = $props();
 
-	const validationError = $derived(
-		validateMarkerCueDocument({ schemaVersion: 1, markers })
-	);
+	let markers = $derived.by(() => cueTrack.markers ?? []);
+
 </script>
 
 <section class="marker-details" aria-label="Cue editor">
@@ -69,10 +69,6 @@
 			</div>
 		{/each}
 	</div>
-
-	{#if validationError}
-		<p class="error" role="alert">{validationError}</p>
-	{/if}
 </section>
 
 <style>

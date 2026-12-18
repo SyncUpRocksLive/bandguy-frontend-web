@@ -3,11 +3,11 @@
 	import ContextualEditor from './ContextualEditor.svelte';
 	import AddTrackModal from './AddTrackModal.svelte';
 	import TopDetailEditor from './TopDetailEditor.svelte';
-	import {
+	import type { Track } from '@shared/services/syncuprocks/musician/Types';
+	import { type MarkerCueTrack,
 		MARKER_CUE_TRACK_FORMAT,
 		type CueMarker
-	} from '@shared/services/syncuprocks/musician/MarkerCue';
-	import type { Track } from '@shared/services/syncuprocks/musician/Types';
+	 } from '@shared/parsers/tracks/MarkerCueTrack';
 
 	interface Props {
 		tracks?: Track[];
@@ -36,7 +36,7 @@
 	let showAddTrackModal = $state(false);
 	let hasChanges = $state(false);
 	const primaryMarkerCueTrack = $derived(
-		tracks.find(track => track.format === MARKER_CUE_TRACK_FORMAT)
+		tracks.find(track => track.format === MARKER_CUE_TRACK_FORMAT) as MarkerCueTrack
 	);
 
 	function sortCueMarkers(markers: CueMarker[]): CueMarker[] {
@@ -128,11 +128,10 @@
 	{/if}
 
 	<TopDetailEditor
-		{tracks}
+		primaryCueTrack={primaryMarkerCueTrack}
 		durationMilliseconds={songDurationMilliseconds}
-		bind:markers={cueMarkers}
 		bind:hasChanges={cueHasChanges}
-		showDetails={selectedTrack !== null && selectedTrack.format === 'MarkerCue'}
+		showDetails={selectedTrack !== null && selectedTrack.format === MARKER_CUE_TRACK_FORMAT}
 		oncreate={oncreatetrack}
 		onsave={onsavetrack}
 	/>
@@ -155,7 +154,8 @@
 				bind:loading={loading}
 				onchange={handleTrackChange}
 				onrevert={handleRevert}
-				{cueMarkers}
+				//{cueMarkers}
+				primaryCueTrack={primaryMarkerCueTrack}
 				cueDurationMilliseconds={songDurationMilliseconds}
 				oncueupdate={handleCueMarkerUpdate}
 				oncuedelete={handleCueMarkerDelete}

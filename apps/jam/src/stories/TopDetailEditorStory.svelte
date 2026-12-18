@@ -1,7 +1,7 @@
 <script lang="ts">
 	import TrackEditor from '../../../mixingroom/src/Components/TrackEditor/TrackEditor.svelte';
 	import { TrackType, type Track } from '@shared/services/syncuprocks/musician/Types';
-	import { serializeMarkerCueConfiguration, type CueMarker } from '@shared/services/syncuprocks/musician/MarkerCue';
+	import { serializeMarkerCueConfiguration, type CueMarker } from '@shared/parsers/tracks/MarkerCueTrack';
 
 	type Scenario = 'no-track' | 'no-cues' | 'empty' | 'seeded';
 

@@ -10,7 +10,7 @@ import {
 	isMarkerCueTrack,
 	parseMarkerCueConfiguration,
 	type CueMarker
-} from '@shared/services/syncuprocks/musician/MarkerCue';
+} from '@shared/parsers/tracks/MarkerCueTrack';
 
 /** Support types of track data */
 export type TrackData =

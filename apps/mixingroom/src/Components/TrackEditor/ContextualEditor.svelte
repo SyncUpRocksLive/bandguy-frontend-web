@@ -10,10 +10,10 @@ Based on track type, loads the specific editor into view
 	import TextTrackEditor from './Editors/TextTrackEditor.svelte';
 	import MarkerCueDetails from './Editors/MarkerCueDetails.svelte';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
-	import {
+	import { type MarkerCueTrack,
 		isMarkerCueTrack,
 		type CueMarker
-	} from '@shared/services/syncuprocks/musician/MarkerCue';
+	 } from '@shared/parsers/tracks/MarkerCueTrack';
 
 	interface Props {
 		track: Track;
@@ -21,7 +21,7 @@ Based on track type, loads the specific editor into view
 		loading?: boolean;
 		onchange?: (track: Track, fields: [string]) => void;
 		onrevert?: () => void;
-		cueMarkers?: CueMarker[];
+		primaryCueTrack: MarkerCueTrack | undefined;
 		cueDurationMilliseconds?: number;
 		oncueupdate?: (markerId: string, patch: Partial<CueMarker>) => void;
 		oncuedelete?: (markerId: string) => void;
@@ -33,11 +33,13 @@ Based on track type, loads the specific editor into view
 		loading = $bindable(false), 
 		onchange,
 		onrevert,
-		cueMarkers = [],
+		primaryCueTrack,
 		cueDurationMilliseconds = 0,
 		oncueupdate,
 		oncuedelete
 	}: Props = $props();
+
+	let markers = $derived.by(() => primaryCueTrack?.markers ?? []);
 
 	function handleSave() {
 		if (loading || !hasChanges) {
@@ -100,7 +102,7 @@ Based on track type, loads the specific editor into view
 			 <b>Unsupported format</b>
 		{:else if isMarkerCueTrack(track)}
 			<MarkerCueDetails
-				markers={cueMarkers}
+				cueTrack={track as MarkerCueTrack}
 				durationMilliseconds={cueDurationMilliseconds}
 				onupdate={oncueupdate}
 				ondelete={oncuedelete}
