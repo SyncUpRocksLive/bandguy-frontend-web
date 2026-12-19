@@ -1,7 +1,18 @@
+<!--
+@component
+Based on track type, loads the specific editor into view
+
+### Usage
+
+-->
 <script lang="ts">
 	import MetronomeTrackEditor from './Editors/MetronomeTrackEditor.svelte';
 	import TextTrackEditor from './Editors/TextTrackEditor.svelte';
+	import MarkerCueDetails from './Editors/MarkerCueDetails.svelte';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
+	import { type MarkerCueTrack,
+		isMarkerCueTrack,
+	 } from '@shared/parsers/tracks/MarkerCueTrack';
 
 	interface Props {
 		track: Track;
@@ -9,14 +20,16 @@
 		loading?: boolean;
 		onchange?: (track: Track, fields: [string]) => void;
 		onrevert?: () => void;
+		cueDurationMilliseconds?: number;
 	}
 
 	let { 
 		track = $bindable(), 
 		hasChanges = $bindable(false), 
 		loading = $bindable(false), 
-		onchange, 
-		onrevert 
+		onchange,
+		onrevert,
+		cueDurationMilliseconds = 0,
 	}: Props = $props();
 
 	function handleSave() {
@@ -52,30 +65,37 @@
 				<em>({track.type})</em></span
 			>
 		</div>
-		<div class="button-group">
-			<button
-				class="btn btn-secondary"
-				disabled={!hasChanges || loading}
-				onclick={onrevert}
-				title="Discard changes"
-			>
-				Revert
-			</button>
-			<button
-				class="btn btn-primary"
-				disabled={!hasChanges || loading}
-				onclick={handleSave}
-				title="Save changes"
-			>
-				{loading ? 'Saving...' : 'Save Track'}
-			</button>
-		</div>
+		{#if !isMarkerCueTrack(track)}
+			<div class="button-group">
+				<button
+					class="btn btn-secondary"
+					disabled={!hasChanges || loading}
+					onclick={onrevert}
+					title="Discard changes"
+				>
+					Revert
+				</button>
+				<button
+					class="btn btn-primary"
+					disabled={!hasChanges || loading}
+					onclick={handleSave}
+					title="Save changes"
+				>
+					{loading ? 'Saving...' : 'Save Track'}
+				</button>
+			</div>
+		{/if}
 	</div>
 
 	<!-- Content Area (Format-specific editor) -->
 	<div class="editor-content">
 		{#if track.format === 'audio'}
 			 <b>Unsupported format</b>
+		{:else if isMarkerCueTrack(track)}
+			<MarkerCueDetails
+				cueTrack={track as MarkerCueTrack}
+				durationMilliseconds={cueDurationMilliseconds}
+			/>
 		{:else if track.format === 'metronome'}
 			<!-- <MetronomeTrackEditor {track} {onchange} /> -->
 			 <b>Unsupported format</b>

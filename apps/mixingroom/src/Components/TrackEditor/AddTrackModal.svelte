@@ -1,28 +1,47 @@
+<!--
+@component
+Model dialog used to add new tracks to a song
+
+### Usage
+
+-->
 <script lang="ts">
-	import type { Track, TrackType } from '@shared/services/syncuprocks/musician/Types';
+	import { TrackType, type Track } from '@shared/services/syncuprocks/musician/Types';
+	import {
+		createEmptyMarkerCueConfiguration,
+		MARKER_CUE_TRACK_FORMAT
+	} from '@shared/parsers/tracks/MarkerCueTrack';
 
 	interface Props {
-		oncreate?: (event: CustomEvent<Omit<Track, 'id' | 'createdAtMsUtc'>>) => void;
+		oncreate?: (track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) => void;
 		oncancel?: () => void;
+		cueTrackUnavailable?: boolean;
 	}
 
-	const { oncreate, oncancel }: Props = $props();
+	const { oncreate, oncancel, cueTrackUnavailable = false }: Props = $props();
 
 	let trackName = $state('Track');
-	let trackType = $state('Guitar');
+	let trackType = $state<TrackType>(TrackType.Guitar);
 	let trackFormat = $state('Lyric');
 	let errors = $state<Record<string, string>>({});
 
-	const typeOptions = [
-		{ value: 'Guitar', label: 'Guitar', icon: '🎸' },
-		{ value: 'Vocals', label: 'Vocals', icon: '🎤' },
-		{ value: 'RhythmGuitar', label: 'Rhythm Guitar', icon: '🎸' }
+	const typeOptions: { value: TrackType; label: string; icon: string }[] = [
+		{ value: TrackType.Guitar, label: 'Guitar', icon: '🎸' },
+		{ value: TrackType.Vocals, label: 'Vocals', icon: '🎤' },
+		{ value: TrackType.RhythmGuitar, label: 'Rhythm Guitar', icon: '🎸' },
+		{ value: TrackType.Global, label: 'All players', icon: '🎼' }
 	];
 
-	const formatOptions = [
+	const regularFormatOptions = [
 		{ value: 'Lyric', label: 'Lyric File', description: 'Contains timing and chord information', help: 'https://en.wikipedia.org/wiki/LRC_(file_format)' },
 		{ value: 'Text', label: 'Plain Text', description: 'Static text without timing', help: ''}
 	];
+	const markerCueFormatOptions = [
+		{ value: MARKER_CUE_TRACK_FORMAT, label: 'Marker/Cue list', description: 'Shared song-time section markers and seek targets', help: '' }
+	];
+	const formatOptions = $derived(
+		trackType === TrackType.Global ? markerCueFormatOptions : regularFormatOptions
+	);
 
 	function validate(): boolean {
 		errors = {};
@@ -35,21 +54,27 @@
 	function handleCreate() {
 		if (!validate()) return;
 
+		if (cueTrackUnavailable && trackFormat === MARKER_CUE_TRACK_FORMAT) {
+			errors = { type: 'A Cue track already exists or is being created for this song.' };
+			return;
+		}
+
 		const newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'> = {
 			name: trackName.trim(),
-			type: trackType as TrackType,
+			type: trackType,
 			format: trackFormat,
 			versionNumber: undefined,
-			configuration: undefined
+			configuration: trackFormat === MARKER_CUE_TRACK_FORMAT
+				? createEmptyMarkerCueConfiguration()
+				: undefined
 		};
 
-		const event = new CustomEvent('create', { detail: newTrack });
-		oncreate?.(event as any);
+		oncreate?.(newTrack);
 	}
 
 	function handleCancel() {
 		trackName = '';
-		trackType = 'Guitar';
+		trackType = TrackType.Guitar;
 		trackFormat = 'Lyric';
 		errors = {};
 		oncancel?.();
@@ -86,19 +111,36 @@
 				<label>Track Type <span class="required">*</span></label>
 				<div class="type-selector">
 					{#each typeOptions as option}
-						<label class="type-option" class:selected={trackType === option.value}>
+						<label
+							class="type-option"
+							class:selected={trackType === option.value}
+							class:disabled={cueTrackUnavailable && option.value === TrackType.Global}
+							title={cueTrackUnavailable && option.value === TrackType.Global
+								? 'A Cue track already exists or is being created for this song.'
+								: undefined}
+						>
 							<input
 								type="radio"
 								name="track-type"
 								value={option.value}
 								checked={trackType === option.value}
-								onchange={() => (trackType = option.value)}
+								disabled={cueTrackUnavailable && option.value === TrackType.Global}
+								onchange={() => {
+									trackType = option.value;
+									trackFormat = option.value === TrackType.Global ? MARKER_CUE_TRACK_FORMAT : 'Lyric';
+								}}
 							/>
 							<span class="icon">{option.icon}</span>
 							<span class="label">{option.label}</span>
+							{#if cueTrackUnavailable && option.value === TrackType.Global}
+								<span class="option-disabled-note">Cue track exists or is being created</span>
+							{/if}
 						</label>
 					{/each}
 				</div>
+				{#if errors.type}
+					<span class="error-message" role="alert">{errors.type}</span>
+				{/if}
 			</div>
 
 			<!-- Track Format -->
@@ -274,6 +316,14 @@
 		background-color: #f0f7ff;
 	}
 
+	.type-option.disabled,
+	.type-option.disabled:hover {
+		border-color: #eee;
+		background-color: #f7f7f7;
+		cursor: not-allowed;
+		opacity: 0.6;
+	}
+
 	.type-option.selected {
 		border-color: #0066cc;
 		background-color: #e8f4ff;
@@ -290,6 +340,12 @@
 	.type-option .label {
 		font-size: 12px;
 		font-weight: 500;
+		text-align: center;
+	}
+
+	.option-disabled-note {
+		color: #a32222;
+		font-size: 10px;
 		text-align: center;
 	}
 

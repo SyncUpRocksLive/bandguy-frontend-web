@@ -823,7 +823,6 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 			currentSongId: packet.currentSongId ?? undefined,
 			currentSong: packet.currentSong ?? undefined,
 			currentSongTracks: songChanged ? undefined : current?.currentSongTracks,
-			currentSongMarkers: songChanged ? undefined : current?.currentSongMarkers,
 			playbackTimeMilliseconds: packet.playbackTimeMilliseconds,
 			songPlayStatus: packet.songPlayStatus
 		});

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import TrackCard from './TrackCard.svelte';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
+	import { MARKER_CUE_TRACK_FORMAT } from '@shared/parsers/tracks/MarkerCueTrack';
 
 	interface Props {
 		tracks?: Track[];
@@ -11,6 +12,11 @@
 	}
 
 	const { tracks = [], selectedTrack = null, onselect, ondelete, onadd }: Props = $props();
+	const orderedTracks = $derived([...tracks].sort((left, right) => {
+		const leftIsCue = left.format === MARKER_CUE_TRACK_FORMAT;
+		const rightIsCue = right.format === MARKER_CUE_TRACK_FORMAT;
+		return leftIsCue === rightIsCue ? 0 : leftIsCue ? -1 : 1;
+	}));
 </script>
 
 <div class="track-stack">
@@ -28,7 +34,7 @@
 				<button class="btn btn-primary" onclick={onadd}>Create First Track</button>
 			</div>
 		{:else}
-			{#each tracks as track (track.id)}
+			{#each orderedTracks as track (track.id)}
 				<TrackCard
 					{track}
 					isSelected={selectedTrack?.id === track.id}

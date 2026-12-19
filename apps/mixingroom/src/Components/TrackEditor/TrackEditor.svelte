@@ -2,28 +2,48 @@
 	import TrackStack from './TrackStack.svelte';
 	import ContextualEditor from './ContextualEditor.svelte';
 	import AddTrackModal from './AddTrackModal.svelte';
+	import TopDetailEditor from './TopDetailEditor.svelte';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
+	import { type MarkerCueTrack,
+		MARKER_CUE_TRACK_FORMAT,
+		type CueMarker
+	 } from '@shared/parsers/tracks/MarkerCueTrack';
+	import { LogInfo } from '@shared/services/Logger';
 
 	interface Props {
 		tracks?: Track[];
 		loading?: boolean;
 		error?: string | null;
+		songDurationMilliseconds?: number;
 		ondelete?: (trackId: number) => void;
-		oncreatetrack?: (track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) => void;
+		oncreatetrack?: (track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) => Promise<boolean> | boolean | void;
+		onsavetrack?: (track: Track) => Promise<boolean>;
 	}
 
 	let {
 		tracks = $bindable([]),
 		loading = $bindable(false),
 		error = $bindable(null),
+		songDurationMilliseconds = 0,
 		ondelete,
-		oncreatetrack
+		oncreatetrack,
+		onsavetrack
 	}: Props = $props();
 
 	let selectedTrack: Track | null = $state(null);
 	let originalTrack: Track | null = $state(null);
 	let showAddTrackModal = $state(false);
 	let hasChanges = $state(false);
+	const primaryMarkerCueTrack = $derived(
+		tracks.find(track => track.format === MARKER_CUE_TRACK_FORMAT) as MarkerCueTrack
+	);
+
+	// If/when the primary cue changed, and it was selected, update the selectedTrack reference to the new primary cue track
+	$effect(() => {
+		if (primaryMarkerCueTrack && selectedTrack?.id === primaryMarkerCueTrack.id) {
+			selectedTrack = primaryMarkerCueTrack;
+		}
+	});
 
 	function selectTrack(track: Track) {
 		if (hasChanges && selectedTrack) {
@@ -67,14 +87,22 @@
 		showAddTrackModal = true;
 	}
 
-	function handleCreateTrack(event: CustomEvent<Omit<Track, 'id' | 'createdAtMsUtc'>>) {
-		console.log('TrackEditor::handleCreateTrack() Creating new track with data:', event.detail);
-		const newTrack = event.detail;
-		oncreatetrack?.(newTrack);
-		showAddTrackModal = false;
-	}
+	async function handleCreateTrack(newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) {
+		if (newTrack.format === MARKER_CUE_TRACK_FORMAT && primaryMarkerCueTrack) {
+			error = 'A Cue track already exists or is being created for this song.';
+			showAddTrackModal = false;
+			return;
+		}
 
-	let contextualEditorRef: ContextualEditor | null = $state(null);
+		console.log('TrackEditor::handleCreateTrack() Creating new track with data:', newTrack);
+		showAddTrackModal = false;
+
+		try {
+			await oncreatetrack?.(newTrack);
+		} catch (createError) {
+			error = createError instanceof Error ? createError.message : 'Unable to create track.';
+		}
+	}
 </script>
 
 <div class="track-editor">
@@ -83,6 +111,14 @@
 			Error: {error}
 		</div>
 	{/if}
+
+	<TopDetailEditor
+		primaryCueTrack={primaryMarkerCueTrack}
+		durationMilliseconds={songDurationMilliseconds}
+		showDetails={selectedTrack !== null && selectedTrack.format === MARKER_CUE_TRACK_FORMAT}
+		oncreate={oncreatetrack}
+		onsave={onsavetrack}
+	/>
 
 	<div class="editor-layout">
 		<!-- Left Pane: Track Stack -->
@@ -102,6 +138,7 @@
 				bind:loading={loading}
 				onchange={handleTrackChange}
 				onrevert={handleRevert}
+				cueDurationMilliseconds={songDurationMilliseconds}
 			/>
 		{:else}
 			<div class="no-selection">
@@ -113,6 +150,7 @@
 	<!-- Add Track Modal -->
 	{#if showAddTrackModal}
 		<AddTrackModal
+			cueTrackUnavailable={!!primaryMarkerCueTrack}
 			oncreate={handleCreateTrack}
 			oncancel={() => (showAddTrackModal = false)}
 		/>

@@ -6,6 +6,8 @@
 	import type { Song, Track } from '@shared/services/syncuprocks/musician/Types';
 	import { tick, untrack } from 'svelte';
 	import { router } from '@/Router.svelte';
+	import { isMarkerCueTrack, asMarkerCueTrack } from '@shared/parsers/tracks/MarkerCueTrack';
+	import { LogObject } from '@shared/services/Logger';
 
 	interface Props {
 		songId?: number;
@@ -24,6 +26,28 @@
 	let editDuration = $state(0);
 
 	// Initialize: Fetch song and tracks
+
+	function sortFilterTracks(tracks: Track[]): Track[] {
+		// Convert API tracks to track overrides for local editing, if necessary
+		const newTracks = tracks.map((track) => {
+			if (isMarkerCueTrack(track)) return asMarkerCueTrack(track);
+			return track;
+		})
+		.filter((v): v is Track => !!v)
+		.sort((a, b) => {
+			// Marker track should be first if present
+			const aIsMarker = isMarkerCueTrack(a);
+			const bIsMarker = isMarkerCueTrack(b);
+			if (aIsMarker && !bIsMarker) return -1;
+			if (!aIsMarker && bIsMarker) return 1;
+
+			// Otherwise sort by ID if multiple tracks of same type exist
+			return a.id - b.id;
+		});
+
+		return newTracks;
+	}
+
 	async function loadSong() {
 		if (!songId || songId <= 0) {
 			console.log(`SongEditor::loadSong() NULL SONG - setting default song state`);
@@ -61,11 +85,15 @@
 
 			song = songData;
 			if (!songData.tracks) {
-				console.warn('SongEditor::loadSong() No tracks found for song, initializing empty array');
+				LogWarn('SongEditor::loadSong() No tracks found for song, initializing empty array');
 				song.tracks = [];
 			} else {
-				console.log('SongEditor::loadSong() Tracks loaded:', songData.tracks);
-				tracks = songData.tracks
+				LogObject('info', 'Tracks loaded - parsing & sorting tracks:', songData.tracks);
+				
+				const newTracks = sortFilterTracks(songData.tracks);
+
+				LogObject('info', `SongEditor::loadSong() Tracks after processing:`, newTracks);
+				tracks = newTracks;
 			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to load song';
@@ -80,7 +108,6 @@
 			console.error('handleDeleteTrack: No song loaded, cannot delete track');
 			return;
 		}
-
 		loading = true;
 		error = null;
 		try {
@@ -93,6 +120,31 @@
 			tracks = tracks.filter((t) => t.id !== trackId);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to delete track';
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function handleSaveTrack(track: Track): Promise<boolean> {
+		if (!song || song.id <= 0 || !track.id) {
+			error = 'Save the song before updating its tracks.';
+			return false;
+		}
+
+		loading = true;
+		error = null;
+		try {
+			const result = await saveTrack(song.id, track);
+			if (!result.ok) {
+				error = result.error.message;
+				return false;
+			}
+
+			tracks = sortFilterTracks(tracks.map(existing => existing.id === result.value.id ? result.value : existing));
+			return true;
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Failed to save track';
+			return false;
 		} finally {
 			loading = false;
 		}
@@ -146,7 +198,7 @@
 
 			console.log('SongEditor::handleCreateTrack() Track created successfully, combined new track:', finalNewTrack);
 
-			tracks = [...tracks, finalNewTrack];
+			tracks = sortFilterTracks([...tracks, finalNewTrack]);
 
 			updateRouteOnNewSong();
 			return true;
@@ -226,6 +278,11 @@
 			loadSong();
 		});
 	});
+
+
+	function LogWarn(arg0: string) {
+		throw new Error('Function not implemented.');
+	}
 </script>
 
 <div class="song-editor">
@@ -250,8 +307,10 @@
 			bind:tracks
 			bind:loading
 			bind:error
+			songDurationMilliseconds={song?.durationMilliseconds ?? 0}
 			ondelete={handleDeleteTrack}
 			oncreatetrack={handleCreateTrack}
+			onsavetrack={handleSaveTrack}
 		/>
 	</main>
 </div>

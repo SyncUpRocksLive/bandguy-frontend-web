@@ -12,6 +12,56 @@
 	}
 
 	let { song, readOnly = false }: Props = $props();
+	let selectedMarkerIndex = $state<number | null>(null);
+	let selectedMarkerSongId = $state<number | null>(null);
+
+	function formatMarkerTime(timeMs: number): string {
+		const totalSeconds = Math.floor(timeMs / 1000);
+		return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
+	}
+
+	function getAdjacentMarkerIndex(direction: -1 | 1): number | null {
+		const markers = $syncStore.currentSongMarkers ?? [];
+		const currentTime = $syncStore.playbackTimeMilliseconds;
+		const songId = $syncStore.currentSongId;
+		const selectedMarker = selectedMarkerSongId === songId
+			? selectedMarkerIndex
+			: null;
+
+		if (selectedMarker !== null && markers[selectedMarker]?.timeMs === currentTime) {
+			const targetIndex = selectedMarker + direction;
+			return targetIndex >= 0 && targetIndex < markers.length ? targetIndex : null;
+		}
+
+		if (direction > 0) {
+			for (let index = 0; index < markers.length; index += 1) {
+				if (markers[index].timeMs > currentTime) return index;
+			}
+		} else {
+			for (let index = markers.length - 1; index >= 0; index -= 1) {
+				if (markers[index].timeMs < currentTime) return index;
+			}
+		}
+
+		return null;
+	}
+
+	const canGoToPreviousMarker = $derived(getAdjacentMarkerIndex(-1) !== null);
+	const canGoToNextMarker = $derived(getAdjacentMarkerIndex(1) !== null);
+
+	function seekToMarker(index: number) {
+		const marker = $syncStore.currentSongMarkers?.[index];
+		if (readOnly || !marker) return;
+
+		selectedMarkerIndex = index;
+		selectedMarkerSongId = $syncStore.currentSongId ?? null;
+		syncStore.updateState({ playbackTimeMilliseconds: marker.timeMs });
+	}
+
+	function seekToAdjacentMarker(direction: -1 | 1) {
+		const targetIndex = getAdjacentMarkerIndex(direction);
+		if (targetIndex !== null) seekToMarker(targetIndex);
+	}
 
 	function restart() {
 		syncStore.updateState({ playbackTimeMilliseconds: 0 });
@@ -46,11 +96,54 @@
 			<input
 				type="range"
 				min="0"
-				step="0"
+				step="1"
 				max={song.durationMilliseconds}
 				bind:value={$syncStore.playbackTimeMilliseconds}
 				class="seek-bar"
+				disabled={readOnly}
 			/>
+		</div>
+	{/if}
+
+	{#if $syncStore.currentSongMarkers?.length}
+		<div class="marker-controls" aria-label="Song markers and cues">
+			<button
+				type="button"
+				class="marker-step"
+				disabled={readOnly || !canGoToPreviousMarker}
+				onclick={() => seekToAdjacentMarker(-1)}
+				aria-label="Previous marker"
+			>
+				Previous
+			</button>
+			<div class="marker-list">
+				{#each $syncStore.currentSongMarkers as marker, index (marker.id)}
+					<button
+						type="button"
+						class="marker-chip"
+						class:selected={selectedMarkerSongId === $syncStore.currentSongId
+							&& selectedMarkerIndex === index}
+						style={`--marker-color: ${marker.color}`}
+						disabled={readOnly}
+						aria-pressed={selectedMarkerSongId === $syncStore.currentSongId
+							&& selectedMarkerIndex === index}
+						aria-label={`Go to ${marker.name} at ${formatMarkerTime(marker.timeMs)}`}
+						onclick={() => seekToMarker(index)}
+					>
+						<span>{marker.name}</span>
+						<small>{formatMarkerTime(marker.timeMs)}</small>
+					</button>
+				{/each}
+			</div>
+			<button
+				type="button"
+				class="marker-step"
+				disabled={readOnly || !canGoToNextMarker}
+				onclick={() => seekToAdjacentMarker(1)}
+				aria-label="Next marker"
+			>
+				Next
+			</button>
 		</div>
 	{/if}
 
@@ -111,6 +204,68 @@
 		padding: 2px;
 		background: rgba(0, 0, 0, 0.5);
 		border-radius: 8px;
+	}
+
+	.marker-controls {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin: 0 0 10px;
+		padding: 6px;
+		border-radius: 6px;
+		background: rgba(0, 0, 0, 0.35);
+	}
+
+	.marker-list {
+		display: flex;
+		flex: 1;
+		gap: 6px;
+		overflow-x: auto;
+		padding: 2px;
+	}
+
+	.marker-chip,
+	.marker-step {
+		flex: 0 0 auto;
+		border: 1px solid rgba(255, 255, 255, 0.25);
+		border-radius: 4px;
+		background: rgba(255, 255, 255, 0.08);
+		color: white;
+		cursor: pointer;
+		font: inherit;
+	}
+
+	.marker-chip {
+		display: grid;
+		gap: 2px;
+		min-width: 76px;
+		padding: 5px 8px;
+		border-left: 4px solid var(--marker-color);
+		text-align: left;
+	}
+
+	.marker-chip small {
+		color: rgba(255, 255, 255, 0.72);
+		font-size: 11px;
+	}
+
+	.marker-chip.selected {
+		outline: 2px solid var(--marker-color);
+	}
+
+	.marker-step {
+		padding: 7px 9px;
+	}
+
+	.marker-chip:disabled,
+	.marker-step:disabled {
+		cursor: not-allowed;
+		opacity: 0.55;
+	}
+
+	.marker-error {
+		margin: 0 0 10px;
+		color: #ffb4b4;
 	}
 
 	.time-display {
