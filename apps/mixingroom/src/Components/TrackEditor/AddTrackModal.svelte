@@ -81,8 +81,16 @@ Model dialog used to add new tracks to a song
 	}
 </script>
 
-<div class="modal-overlay" onclick={handleCancel}>
-	<div class="modal-dialog" onclick={(e) => e.stopPropagation()}>
+<!-- Close on mouse DOWN on the backdrop only: a click event fires on the common ancestor of
+	     mousedown/mouseup, so pressing inside the dialog and releasing outside would otherwise
+	     dispatch its click on the overlay and close the dialog. -->
+<div
+	class="modal-overlay"
+	onmousedown={(e) => {
+		if (e.target === e.currentTarget) handleCancel();
+	}}
+>
+	<div class="modal-dialog">
 
 		<div class="modal-content">
 			<div class="modal-header">
