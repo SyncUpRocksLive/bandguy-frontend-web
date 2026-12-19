@@ -21,11 +21,16 @@
 	{/await}
 {:else if auth.isAuthenticated === true}
 	<section class="no-access">
-		<h2>Mixing Room access required</h2>
-		<p>Your account can join jams, but has not been granted access to the mixing station yet.</p>
-		<p>Ask an administrator to add the <code>mixing-station</code> role to your account, or head to Jam and join a session from there.</p>
+		<h2>Welcome to the Sync Up Rocks Beta!</h2>
+		<p>
+			The Mixing Room is in closed beta right now—head over to our
+			<a href="/development.html">Backstage Access page</a>
+			to hop into Discord for access or report any bugs you run into.
+		</p>
+		<p>Live jam sessions are open and ready to go:</p>
 		<a href={JAM_URL}>Join a jam</a>
 	</section>
+
 {:else}
 	<Login />
 {/if}
