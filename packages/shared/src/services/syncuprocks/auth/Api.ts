@@ -1,6 +1,6 @@
 import { Log } from "@shared/services/Logger";
-import { ApiResponseBase } from "@shared/services/syncuprocks/Types";
-import { LoggedInStatus } from "./Types";
+import type { ApiResponseBase } from "@shared/services/syncuprocks/Types";
+import type { LoggedInStatus } from "./Types";
 
 // FUTURE: Handle slide (keeping web server session alive with periodic pings)
 export const GetAuthState = async (slide: boolean = false) : Promise<LoggedInStatus | null> =>  {

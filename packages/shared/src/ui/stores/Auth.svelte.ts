@@ -1,5 +1,5 @@
 import { GetAuthState } from '@shared/services/syncuprocks/auth/Api';
-import type { LoggedInStatus } from '@shared/services/syncuprocks/auth/Types';
+import { MIXING_STATION_ROLE, type LoggedInStatus } from '@shared/services/syncuprocks/auth/Types';
 
 class AuthService {
 	// Use $state so the UI can react to login changes
@@ -58,6 +58,20 @@ class AuthService {
 			clearInterval(this.intervalId);
 			this.intervalId = null;
 		}
+	}
+
+	/** Roles granted by the identity provider (never null once known). */
+	get roles(): string[] {
+		return this.user?.roles ?? [];
+	}
+
+	hasRole(role: string): boolean {
+		return this.roles.includes(role);
+	}
+
+	/** True only once we know the user is authenticated and holds the Mixing Room role. */
+	get canAccessMixingStation(): boolean {
+		return this.isAuthenticated === true && this.hasRole(MIXING_STATION_ROLE);
 	}
 
 	login(returnUrl?: string) {

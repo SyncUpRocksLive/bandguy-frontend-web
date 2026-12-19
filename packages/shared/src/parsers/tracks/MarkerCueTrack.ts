@@ -1,5 +1,5 @@
 import { LogError } from "@shared/services/Logger";
-import { Track } from "@shared/services/syncuprocks/musician/Types";
+import type { Track } from "@shared/services/syncuprocks/musician/Types";
 
 export const MARKER_CUE_TRACK_FORMAT = 'MarkerCue';
 export const MARKER_CUE_SCHEMA_VERSION = 1;
