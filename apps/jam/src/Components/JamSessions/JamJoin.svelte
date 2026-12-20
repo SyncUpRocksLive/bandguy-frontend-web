@@ -79,6 +79,16 @@
 			}
 
 			LogInfo(`Channel Joined`, 'JoinJam');
+			// Ownership is decided by the API: the owning account's join takes the host role automatically when the
+			// previous host connection is gone, and is delegated to a guest otherwise. Roles are client-side.
+			const isHost = joinedChannel.connectionIdentifier === appState.connectionIdentifier;
+			const isCoLeader = !isHost && joinedChannel.hostUser === auth.user?.userId;
+			if (isHost) {
+				LogInfo(`Joined ${joinedChannel.friendlyName} as host`, 'JoinJam');
+			} else if (isCoLeader) {
+				LogInfo(`Joined ${joinedChannel.friendlyName} as co-leader`, 'JoinJam');
+			}
+
 			peerStore.updateState({
 				peerChannelDetail: {
 					hostUser: joinedChannel.hostUser,
@@ -90,14 +100,15 @@
 					code: joinedChannel.code,
 					tierName: joinedChannel.tierName,
 					clientsPerJam: joinedChannel.clientsPerJam,
-					status: 'pending'
+					ownershipEpoch: joinedChannel.ownershipEpoch ?? 0,
+					status: isHost ? 'connected' : 'pending'
 				},
-				peerRole: PeerRole.Player,
-				peerMode: PeerOperationMode.Guest,
+				peerRole: isHost || isCoLeader ? PeerRole.Leader : PeerRole.Player,
+				peerMode: isHost ? PeerOperationMode.Host : PeerOperationMode.Guest,
 				webrtcConnected: false,
-				showConnectionDialog: true,
+				showConnectionDialog: !isHost,
 				connectionHasBeenEstablished: false,
-				connectionStatus: 'finding-host'
+				connectionStatus: isHost ? 'host-ready' : 'finding-host'
 			});
 		},
 		onError: (err) => {
@@ -106,13 +117,22 @@
 		}
 	}));
 
+	function selectChannel(channel: JamChannelDetail) {
+		jamChannelSelected = channel;
+		// Prefill the code for our own jam (the API returns it to the owner) and clear it otherwise, so a code
+		// typed for one room is never submitted to another.
+		joinCode = channel.hostUser === auth.user?.userId ? (channel.code ?? '') : '';
+	}
+
 	function joinWithCode() {
 		if (!jamChannelSelected) {
 			showToast('Please select a jam room to join');
 			return;
 		}
 
-		if (!joinCode.trim()) {
+		// The API accepts the owning account without a code, so only guests need to type one.
+		const isOwnChannel = jamChannelSelected.hostUser === auth.user?.userId;
+		if (!isOwnChannel && !joinCode.trim()) {
 			showToast('Please enter a valid join code');
 			return;
 		}
@@ -146,7 +166,7 @@
 									<button 
 										class="join-button"
 										class:selected={jamChannelSelected?.identifier === channel.identifier}
-										onclick={() => jamChannelSelected = channel}
+										onclick={() => selectChannel(channel)}
 										title={`Join ${channel.friendlyName}`}
 									>
 										<strong>{channel.friendlyName}</strong>

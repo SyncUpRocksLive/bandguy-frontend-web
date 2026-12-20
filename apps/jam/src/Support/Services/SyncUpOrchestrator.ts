@@ -318,6 +318,9 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 		this.eventSource = source;
 		this.eventStreamKey = streamKey;
 		source.onmessage = (event) => this.handleIncomingMessage(source, event.data);
+		// Channel state snapshots are named SSE events, so they never reach onmessage.
+		source.addEventListener('ready', (event) => this.handleChannelSnapshot(source, (event as MessageEvent<string>).data, 'ready'));
+		source.addEventListener('host-changed', (event) => this.handleChannelSnapshot(source, (event as MessageEvent<string>).data, 'host-changed'));
 		source.onopen = () => {
 			if (this.eventSource !== source) return;
 			if (this.peerState?.peerMode === PeerOperationMode.Guest) {
@@ -370,6 +373,86 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 		} else if (this.peerState?.peerMode === PeerOperationMode.Guest) {
 			void this.handleGuestSignal(message).catch((error: unknown) => {
 				LogError(`Unable to process guest signaling message: ${error}`, 'SyncUpOrchestrator');
+			});
+		}
+	}
+
+	/**
+	 * Channel state snapshot (`ready` / `host-changed`). For a guest this is the only way to learn that host
+	 * ownership moved to a different connection, e.g. after the host reloaded and reclaimed it. A guest whose
+	 * SSE stayed open the whole time keeps retrying against the stale host connection until this arrives.
+	 */
+	private handleChannelSnapshot(source: EventSource, rawData: string, eventName: 'ready' | 'host-changed') {
+		if (this.eventSource !== source) return;
+
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(rawData);
+		} catch (error) {
+			LogError(`Unable to parse ${eventName} jam event: ${error}`, 'SyncUpOrchestrator');
+			return;
+		}
+
+		if (!isRecord(parsed)) {
+			LogError(`Received an invalid ${eventName} jam event`, 'SyncUpOrchestrator');
+			return;
+		}
+
+		const hostConnectionIdentifier = parsed.hostConnectionIdentifier;
+		const ownershipEpochRaw = parsed.ownershipEpoch;
+		if (typeof hostConnectionIdentifier !== 'string' || hostConnectionIdentifier.length === 0) {
+			LogError(`Received a ${eventName} jam event without a host connection identifier`, 'SyncUpOrchestrator');
+			return;
+		}
+
+		const ownershipEpoch = typeof ownershipEpochRaw === 'number' ? ownershipEpochRaw : 0;
+
+		const state = this.peerState;
+		const channel = state?.peerChannelDetail;
+		if (!state || !channel) return;
+
+		if (state.peerMode === PeerOperationMode.Host) {
+			// Ownership facts only. If the snapshot names a different connection, this tab no longer holds host.
+			if (hostConnectionIdentifier !== appState.connectionIdentifier) {
+				LogError(
+					`${eventName}: host ownership moved to connection ${hostConnectionIdentifier} (epoch ${ownershipEpoch}); this connection is no longer the host`,
+					'SyncUpOrchestrator'
+				);
+			} else {
+				LogInfo(`${eventName}: still the host connection (epoch ${ownershipEpoch})`, 'SyncUpOrchestrator');
+			}
+			return;
+		}
+
+		if (state.peerMode !== PeerOperationMode.Guest) return;
+
+		const currentEpoch = channel.ownershipEpoch ?? 0;
+		if (ownershipEpoch < currentEpoch) {
+			LogVerbose(`${eventName}: ignoring stale host snapshot (epoch ${ownershipEpoch} < ${currentEpoch})`, 'SyncUpOrchestrator');
+			return;
+		}
+
+		if (channel.connectionIdentifier === hostConnectionIdentifier && ownershipEpoch === currentEpoch) return;
+
+		LogInfo(
+			`${eventName}: guest re-pointing from host connection ${channel.connectionIdentifier} to ${hostConnectionIdentifier} (epoch ${ownershipEpoch})`,
+			'SyncUpOrchestrator'
+		);
+
+		peerStore.updateState({
+			peerChannelDetail: {
+				...channel,
+				connectionIdentifier: hostConnectionIdentifier,
+				ownershipEpoch
+			}
+		});
+
+		// startGuestOffer closes the stale peer connection to the previous host before offering to the new one
+		// and also updates the from-connection validation used by handleGuestSignal.
+		if (!state.webrtcConnected) {
+			void this.startGuestOffer().catch((error: unknown) => {
+				LogError(`Unable to negotiate with the new host: ${error}`, 'SyncUpOrchestrator');
+				this.updateGuestStatus('failed', false);
 			});
 		}
 	}

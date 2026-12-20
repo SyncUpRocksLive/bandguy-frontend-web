@@ -3,6 +3,7 @@ import type { ApiResponseBase } from "@shared/services/syncuprocks/Types";
 export interface JamChannelDetail {
 	hostUser: string;
 	hostUserName: string;
+	/** Connection currently holding host ownership - guests send their SDP offers here. */
 	connectionIdentifier: string;
 	identifier: string;
 	friendlyName: string;
@@ -10,6 +11,8 @@ export interface JamChannelDetail {
 	code: string;
 	tierName: string;
 	clientsPerJam: number;
+	/** Incremented whenever host ownership moves to a different connection. */
+	ownershipEpoch?: number;
 }
 
 export interface JamChannelDetailCreate {
@@ -37,6 +40,11 @@ export class JamChannels {
 		return response;
 	}
 
+	/**
+	 * Join a channel. Ownership is decided by the API from liveness alone: the owning account's join takes host
+	 * ownership when the previous host connection is gone, and is delegated to a guest (client-side co-leader) when
+	 * that host connection is still live. Callers do not need to declare host intent.
+	 */
 	static async joinChannel(join: JamChannelDetailJoin) {
 		const data = await fetch(`/api/musician/jam/channel/join/${join.identifier}/${join.code}/${join.connectionIdentifier}`, { method: "POST", headers: { "Content-Type": "application/json" }});
 		const response: ApiResponseBase<JamChannelDetail> = await data.json()

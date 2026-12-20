@@ -125,16 +125,24 @@
 				return;
 			}
 
+			// Host intent can be delegated: when the existing host connection is still live it keeps ownership
+			// (take-over is never forced). The owner account then resumes as co-leader instead.
+			const isHost = resumedChannel.connectionIdentifier === appState.connectionIdentifier;
+			if (!isHost) {
+				LogInfo(`Host session for ${resumedChannel.friendlyName} is still active; resuming as co-leader`, 'CreateJam');
+				showToast('Reconnected to jam as co-leader (host session is still active)');
+			}
+
 			peerStore.updateState({
 				peerChannelDetail: {
 					...resumedChannel,
-					status: 'connected'
+					status: isHost ? 'connected' : 'pending'
 				},
 				peerRole: PeerRole.Leader,
-				peerMode: PeerOperationMode.Host,
+				peerMode: isHost ? PeerOperationMode.Host : PeerOperationMode.Guest,
 				webrtcConnected: false,
 				showConnectionDialog: false,
-				connectionStatus: 'host-ready',
+				connectionStatus: isHost ? 'host-ready' : 'waiting-for-host',
 				connectedPeerCount: 0
 			});
 
