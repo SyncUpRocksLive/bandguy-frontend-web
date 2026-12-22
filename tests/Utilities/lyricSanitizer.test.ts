@@ -223,24 +223,24 @@ test('invisible characters are escaped for the user message', () => {
 });
 
 test('accepts text pasted from a web page', () => {
-	// Regression: "She\u2019s a good girl" from a lyrics site used to be rejected because the
-	// apostrophe is U+2019, and a non-breaking space was counted as a stripped character
-	// (reported as an error with no offending character at all).
-	const pasted = '[00:12.20]She\u2019s a good girl';
+	// Regression: a line pasted from a lyrics site used to be rejected because the apostrophe
+	// is U+2019, and a non-breaking space was counted as a stripped character (reported as an
+	// error with no offending character at all). Text is synthetic, not a real lyric.
+	const pasted = '[00:12.20]It\u2019s a test line';
 	const result = sanitizeLyrics(pasted);
 
-	expect(result.text).toBe("[00:12.20]She's a good girl");
+	expect(result.text).toBe("[00:12.20]It's a test line");
 	expect(result.strippedCharacters).toBe(0);
 	expect(result.normalizedCharacters).toBe(1);
 	expect(result.firstInvalid).toBeNull();
 	expect(validateLyrics(pasted).valid).toBe(true);
 
-	const spaced = sanitizeLyrics("[00:12.20]She's\u00a0a\u00a0good\u00a0girl");
+	const spaced = sanitizeLyrics("[00:12.20]It's\u00a0a\u00a0test\u00a0line");
 
-	expect(spaced.text).toBe("[00:12.20]She's a good girl");
+	expect(spaced.text).toBe("[00:12.20]It's a test line");
 	expect(spaced.strippedCharacters).toBe(0);
 	expect(spaced.normalizedCharacters).toBe(3);
-	expect(validateLyrics("[00:12.20]She's\u00a0a\u00a0good\u00a0girl").valid).toBe(true);
+	expect(validateLyrics("[00:12.20]It's\u00a0a\u00a0test\u00a0line").valid).toBe(true);
 });
 
 test('maps typographic quotes, dashes and ellipses to ASCII', () => {
@@ -254,9 +254,9 @@ test('maps typographic quotes, dashes and ellipses to ASCII', () => {
 test('drops invisible formatting characters without rejecting the lyric', () => {
 	// Soft hyphen, zero-width space, zero-width joiner, word joiner and the byte order
 	// mark carry no lyric content - they are removed, not reported as unsupported.
-	const result = sanitizeLyrics('[00:12.20]She\u00ads\u200b \u200d\u2060 \ufeffgood girl');
+	const result = sanitizeLyrics('[00:12.20]te\u00adst\u200b \u200d\u2060 \ufeffline');
 
-	expect(result.text).toBe('[00:12.20]Shes  good girl');
+	expect(result.text).toBe('[00:12.20]test  line');
 	expect(result.strippedCharacters).toBe(0);
 	expect(result.normalizedCharacters).toBe(5);
 	expect(result.firstInvalid).toBeNull();
@@ -271,7 +271,7 @@ test('unicode line separators become line breaks instead of being swallowed', ()
 });
 
 test('normalisation is still stable on a second pass', () => {
-	const once = sanitizeLyrics('[00:12.20]She\u2019s \u2013 good\u2026');
+	const once = sanitizeLyrics('[00:12.20]It\u2019s \u2013 fine\u2026');
 
 	expect(sanitizeLyrics(once.text)).toEqual({
 		text: once.text,
@@ -282,14 +282,14 @@ test('normalisation is still stable on a second pass', () => {
 	});
 });
 test('keeps metadata lines verbatim, including a URL value', () => {
-	// Real library file: [re:www.megalobiz.com/lrc/maker] is legitimate LRC metadata, and the
-	// slashes in it used to get the whole file rejected on save.
+	// Library-shaped file: [re:www.megalobiz.com/lrc/maker] is legitimate LRC metadata, and
+	// the slashes in it used to get the whole file rejected on save. Text is synthetic.
 	const input = [
-		'[ar:Chris Stapleton]',
+		'[ar:Some Artist]',
 		'[re:www.megalobiz.com/lrc/maker]',
 		'[ve:v1.2.3]',
 		'[length:04:53.40]',
-		'[00:19.98]Used to spend my nights out in a barroom'
+		'[00:19.98]A made up line for the test'
 	].join('\n');
 
 	const result = sanitizeLyrics(input);

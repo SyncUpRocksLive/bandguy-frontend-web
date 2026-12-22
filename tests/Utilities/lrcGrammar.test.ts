@@ -10,9 +10,13 @@ import { lyricsParser } from '@shared/parsers/lyrics/LyricsFileParser';
 import { sanitizeLyrics } from '@shared/parsers/lyrics/LyricSanitizer';
 import { LyricFormatVersion } from '@shared/parsers/lyrics/Lyrics';
 
-/** The line from the library that used to break the sanitizer / parser. */
+/**
+ * Shaped like the library lines that used to break the sanitizer / parser (angle-bracket chord
+ * tokens, brace chord tokens, word times, parentheses). The text is synthetic on purpose: no
+ * real song lyrics in tests, ever.
+ */
 const MIXED_TOKENS =
-	"[01:25.66](Hey) I'd be standin' on canal <01:28.60,Am>(ho) and {01:29.90,G}Bowery {01:31.30,F7} {01:31.70,C}(hey)";
+	"[01:25.66](Nah) I'd be walkin' on <01:28.60,Am>(ho) a {01:29.90,G}test {01:31.30,F7} {01:31.70,C}(line)";
 
 test('parseLrcTime accepts the documented spellings', () => {
 	expect(parseLrcTime('00:07.75')).toBe(7750);
@@ -58,7 +62,7 @@ test('angle brackets with a chord are a chord token (used to leak into the text)
 
 	const line = lyric.lines[0];
 	expect(line.time).toBe(85660);
-	expect(line.text).toBe("(Hey) I'd be standin' on canal (ho) and Bowery  (hey)");
+	expect(line.text).toBe("(Nah) I'd be walkin' on (ho) a test  (line)");
 	expect(line.text).not.toContain('01:28.60');
 	expect(line.text).not.toContain('<');
 	expect(line.text).not.toContain('{');
