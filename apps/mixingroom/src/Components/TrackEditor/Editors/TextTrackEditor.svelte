@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { getFilesetDataByVersion, uploadFilesetData } from '@shared/services/syncuprocks/musician/Api';
+	import { formatCodePoint, formatLyricCharacter, sanitizeLyrics, validateLyricLimits, validateLyrics } from '@shared/parsers/lyrics/LyricSanitizer';
+	import { toast } from '@shared/ui/stores/Toasts.svelte';
 	import { untrack } from 'svelte';
 
 	interface Props {
@@ -19,34 +21,89 @@
 	let error = $state<string | null>(null);
 
 	export function isStateValid(): [isValid: boolean, errorMessage: string] {
-		// TODO: Implement real validation logic based on track configuration and content
 		const data = textContent.trim();
 		if (data === '') {
 			return [false, 'Content cannot be empty'];
 		}
 
-		if (data.length > 10000) {
-			return [false, 'Content is too long (max 10,000 characters)'];
-		}
+		// Same numbers the API enforces (LyricSanitizer.MaxCharacters / MaxBytes / MaxLines /
+		// MaxLineLength), so a file that validates here can never be rejected on upload.
+		console.log(`TextTrackEditor: Validating content, type=${track.type} format=${track.format}`);
 
-		const lines = data.split('\n');
-		if (lines.length > 200) {
-			return [false, 'Content has too many lines (max 200)'];
-		}
+		if (isLyricTrack(track)) {
+			// Only letters, numbers, spaces and LRC punctuation may be stored - stops script injection
+			const sanitized = sanitizeLyrics(data);
+			if (sanitized.strippedCharacters > 0) {
+				const invalid = sanitized.firstInvalid;
+				if (invalid) {
+					const charLabel = formatLyricCharacter(invalid.char);
+					console.error(
+						`TextTrackEditor: Lyrics contain an unsupported character '${charLabel}' (${formatCodePoint(invalid.codePoint)}) at line ${invalid.line}, column ${invalid.column}; ${sanitized.strippedCharacters} character(s) would be stripped.`
+					);
 
-		// TODO: Add format-specific validation (e.g. for lyrics, check for [Verse], [Chorus] sections; for tablature, check for valid string indicators)
-		console.log(`TextTrackEditor: Validating content, line count: ${lines.length}, type=${track.type} format=${track.format}`);
+					return [
+						false,
+						`Unsupported character '${charLabel}' (${formatCodePoint(invalid.codePoint)}) at line ${invalid.line}, column ${invalid.column}. Only letters, numbers, spaces and LRC punctuation ([ ] { } , : . ! ? @ # ( ) - + & ' ~ " *) are allowed.`
+					];
+				}
 
-		if (track.format.toUpperCase() === 'LYRIC') {
-			// For lyrics, ensure that each line starts with a bracketed section or is empty
-			if(lines.every(line => line.trim() !== '' && !line.startsWith('['))) {
-				return [false, 'One or more lines do not start with a bracketed section (e.g., [Verse], [Chorus])'];
+				console.error(
+					`TextTrackEditor: Lyrics contain ${sanitized.strippedCharacters} unsupported character(s).`
+				);
+
+				return [
+					false,
+					`Lyrics contain ${sanitized.strippedCharacters} unsupported character(s). Only letters, numbers, spaces and LRC punctuation ([ ] { } , : . ! ? @ # ( ) - + & ' ~ " *) are allowed.`
+				];
+			}
+
+			// Curly quotes, unicode spaces and zero-width characters are cleaned, not rejected.
+			if (sanitized.normalizedCharacters > 0) {
+				console.info(
+					`TextTrackEditor: Normalised ${sanitized.normalizedCharacters} character(s) (typographic quotes/dashes, unicode spaces, invisible characters) to plain text.`
+				);
+			}
+
+			// Structural check with the same grammar the parser uses - a file that
+			// saves is a file that plays. (The old rule here was a no-op: it only
+			// failed when *every* line lacked a bracket, which real LRC never does.)
+			const validated = validateLyrics(data);
+
+			// Limits are checked on the sanitized text - blank lines are dropped before they
+			// can count against the line budget.
+			const limitError = validated.limitError;
+			if (limitError) {
+				console.error(`TextTrackEditor: ${limitError}`);
+				return [false, limitError];
+			}
+
+			const structural = validated.error;
+			if (structural) {
+				console.error(
+					`TextTrackEditor: ${structural.message} at line ${structural.line}, column ${structural.column}.`
+				);
+
+				return [false, `${structural.message} (line ${structural.line}, column ${structural.column})`];
+			}
+
+			for (const issue of validated.issues) {
+				console.warn(`TextTrackEditor: Lyric warning at line ${issue.line}: ${issue.message}`);
 			}
 		} else if (track.format.toUpperCase() === 'TEXT') {
-			// Plain text can be anything for now.
+			// Plain text may contain anything, but it still travels through the same upload
+			// endpoint, so the size limits apply or the save would 413.
+			const limitError = validateLyricLimits(data);
+			if (limitError) {
+				console.error(`TextTrackEditor: ${limitError}`);
+				return [false, limitError];
+			}
 		}
 
 		return [true, 'Valid'];
+	}
+
+	function isLyricTrack(value: Track): boolean {
+		return value.format?.toUpperCase() === 'LYRIC';
 	}
 
 	export async function save() {
@@ -56,20 +113,36 @@
 		error = null;
 
 		try {
-			const result = await uploadFilesetData(track, new Blob([textContent], { type: 'text/plain' }));
+			// Defence in depth: never upload lyric content that the sanitizer would change
+			const content = isLyricTrack(track) ? sanitizeLyrics(textContent).text : textContent;
+
+			// ...and never upload something the API will reject with 400/413: the same limits
+			// are checked here, so the failure is reported in the editor instead of on the wire.
+			const limitError = validateLyricLimits(content);
+			if (limitError) {
+				error = limitError;
+				console.error(`TextTrackEditor::save Refusing to upload: ${limitError}`);
+				toast.error(`Could not save lyrics for "${track.name}"`, limitError);
+				return false;
+			}
+
+			const result = await uploadFilesetData(track, new Blob([content], { type: 'text/plain' }));
 
 			if (result.ok) {
 				track.fileSetId = result.value.filesetId;
 				track.versionNumber = result.value.versionNumber;
 				console.log('TextTrackEditor::save File data uploaded successfully, updated fileset:', track.fileSetId, 'version:', track.versionNumber);
 				return true;
-			} else {
-				error = `Failed to upload file: ${result.error.message}`;
 			}
 
-			return true;
+			error = `Failed to upload file: ${result.error.message}`;
+			console.error('TextTrackEditor::save Upload rejected:', error);
+			toast.error(`Could not save lyrics for "${track.name}"`, error);
+			return false;
 		} catch (err) {
 			error = `Error uploading file data: ${err instanceof Error ? err.message : 'Unknown error'}`;
+			console.error('TextTrackEditor::save Upload failed:', error);
+			toast.error(`Could not save lyrics for "${track.name}"`, error);
 			return false;
 		} finally {
 			isLoading = false;

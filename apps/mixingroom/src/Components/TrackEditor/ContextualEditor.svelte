@@ -13,6 +13,7 @@ Based on track type, loads the specific editor into view
 	import { type MarkerCueTrack,
 		isMarkerCueTrack,
 	 } from '@shared/parsers/tracks/MarkerCueTrack';
+	import { toast } from '@shared/ui/stores/Toasts.svelte';
 
 	interface Props {
 		track: Track;
@@ -40,14 +41,20 @@ Based on track type, loads the specific editor into view
 		if (currentEditorRef) {
 			let [isValid, errorMessage] = currentEditorRef.isStateValid();
 			if (!isValid) {
-				// TODO: Replace with proper UI error display
 				console.error('ContextualEditor: Track state is invalid:', errorMessage);
+
+				// Never fail silently - say why the save was rejected.
+				toast.error(`Could not save track "${track.name}"`, errorMessage);
 				return;
 			}
 
 			console.log('ContextualEditor: Save invoked...');
-			currentEditorRef.save();
-			hasChanges = false;
+			void Promise.resolve(currentEditorRef.save()).then((saved: boolean | void) => {
+				// Only drop the dirty flag when the save actually succeeded (editors return false on failure)
+				if (saved !== false) {
+					hasChanges = false;
+				}
+			});
 		} else {
 			console.warn('ContextualEditor: No editor reference available to save');
 		}
