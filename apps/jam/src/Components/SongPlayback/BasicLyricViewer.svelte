@@ -13,12 +13,15 @@
 
 	let { lyrics, tick }: Props = $props();
 
-	/**
-	 * `[offset:+-ms]` is applied at playback time only - the stored timings are
-	 * never rewritten. Positive values show the lyrics earlier, which is the
-	 * usual LRC convention (the recording is ahead of the lyric timings).
+	/*
+	 * Everything here is absolute song time: cues, line times, word times and chord times all
+	 * come from the same clock, so nothing is shifted before comparing them.
+	 *
+	 * `[offset:]` and `[length:]` are recorded in `lyrics.meta` but deliberately not applied.
+	 * If they are ever supported, the right place is a single adjustment pass that rebuilds the
+	 * lyric values (all times shifted, or the file regenerated), not a transform hidden inside
+	 * the viewer - which would also put the lyrics out of step with the cues.
 	 */
-	const playTick = $derived(tick - (lyrics.meta?.offset ?? 0));
 
 	const displayLines = $derived(buildDisplayLines(lyrics));
 
@@ -29,7 +32,7 @@
 	 * stays where it is and the next group cues into the free slot, so lines never
 	 * jump from the bottom of the display to the top.
 	 */
-	const visibleGroups = $derived(visibleGroupsAt(groupData, playTick, VisibleGroups));
+	const visibleGroups = $derived(visibleGroupsAt(groupData, tick, VisibleGroups));
 
 	/**
 	 * Queued groups fade in over the time they wait, so a group that is only a
@@ -37,29 +40,29 @@
 	 * instead of snapping on.
 	 */
 	function opacityOf(group: DisplayGroup) {
-		return groupAlpha(groupData, group.key, playTick);
+		return groupAlpha(groupData, group.key, tick);
 	}
 
 	function isLineActive(line: DisplayLine) {
-		return playTick >= line.time && playTick < line.time + line.duration;
+		return tick >= line.time && tick < line.time + line.duration;
 	}
 
 	/** A segment is highlighted for exactly its own time slot. */
 	function isCellActive(cell: DisplayCell) {
-		return playTick >= cell.time && playTick < cell.time + cell.duration;
+		return tick >= cell.time && tick < cell.time + cell.duration;
 	}
 
 	function isChordActive(mark: ChordMark) {
-		return playTick >= mark.time && playTick < mark.end;
+		return tick >= mark.time && tick < mark.end;
 	}
 
 	function shouldShowLeadIndicator(line: DisplayLine) {
 		// TODO: For basic lyric, show indicator in first line... and, after any blank line
-		return line.time > playTick;
+		return line.time > tick;
 	}
 
 	function leadIndicatorWidth(line: DisplayLine) {
-		const remaining = line.time - playTick;
+		const remaining = line.time - tick;
 		if (remaining <= 0) {
 			return 0;
 		}

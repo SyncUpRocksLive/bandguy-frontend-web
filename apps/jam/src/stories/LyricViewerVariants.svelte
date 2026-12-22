@@ -159,9 +159,7 @@
 		{ title: 'Extended', lyrics: { type: LyricFormatVersion.Extended, duration, lines: extendedLines } },
 		{ title: 'Long names + two chords per syllable', lyrics: { type: LyricFormatVersion.Chords, duration, lines: denseLines } },
 		{ title: 'Chords on every segment', lyrics: { type: LyricFormatVersion.Chords, duration, lines: chordLines } },
-		{ title: 'Chords between segments + instrumental', lyrics: { type: LyricFormatVersion.Chords, duration, lines: standaloneLines } },
-		{ title: 'Offset +1500ms (lyrics earlier)', lyrics: { type: LyricFormatVersion.Chords, duration, lines: chordLines, meta: { offset: 1500 } } },
-		{ title: 'Offset -1500ms (lyrics later)', lyrics: { type: LyricFormatVersion.Chords, duration, lines: chordLines, meta: { offset: -1500 } } }
+		{ title: 'Chords between segments + instrumental', lyrics: { type: LyricFormatVersion.Chords, duration, lines: standaloneLines } }
 	];
 </script>
 

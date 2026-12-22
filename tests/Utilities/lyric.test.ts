@@ -184,10 +184,22 @@ test('Line durations follow the next line for every format', () => {
 	expect(lyric.duration).toBe(9000);
 });
 
-test('[length:] sets the total duration and the end of the last line', () => {
+test('[length:] is recorded but does not stretch the last line', () => {
+	// Everything is absolute song time (cues share the same clock), so a tag never changes a
+	// duration behind the viewer's back.
 	const lyric = lyricsParser('[length:00:20.00]\n[00:00.00]one\n[00:05.00]{00:06.00,G}two');
 
 	expect(lyric.meta?.length).toBe(20000);
-	expect(lyric.lines[1].duration).toBe(20000 - 5000);
-	expect(lyric.duration).toBe(20000);
+	expect(lyric.lines[1].duration).toBe(6000 - 5000 + 3000);
+	expect(lyric.duration).toBe(6000 + 3000);
+});
+
+test('[offset:] is recorded but never shifts a time', () => {
+	const lyric = lyricsParser('[offset:+500]\n[00:10.00]{00:11.00,G}one {00:12.00,C}two');
+
+	expect(lyric.meta?.offset).toBe(500);
+	expect(lyric.lines[0].time).toBe(10000);
+	expect(lyric.lines[0].words?.map((word) => word.time)).toEqual([11000, 12000]);
+	expect(lyric.lines[0].chords?.map((chord) => chord.time)).toEqual([11000, 12000]);
+	expect(lyric.duration).toBe(15000);
 });

@@ -37,8 +37,12 @@ export interface Line {
 
 /**
  * ID tags (`[ar:]`, `[ti:]`, ...) found at the top of a file. Times are in
- * milliseconds. `offset` is a playback shift and must be applied at playback
- * time, never baked into the stored timings.
+ * milliseconds.
+ *
+ * `length` and `offset` are recorded as written and then ignored: every timing in the app is
+ * absolute song time, and cues are built on that same clock. If they are ever honoured, they
+ * are applied once to every value and the lyric file is rebuilt - never patched in at display
+ * time, which would put lyrics out of step with cues.
  */
 export interface LyricMetadata {
 	ar?: string;

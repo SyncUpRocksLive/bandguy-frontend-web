@@ -232,11 +232,12 @@ export function lyricsParser(lrc: string): Lyric {
 			if (i + 1 < result.lines.length) {
 				lineEndTime = result.lines[i + 1].time;
 			} else {
-				// There are no more next lines - take the last word or chord event, or
-				// the [length:] tag when the file has one.
+				// There are no more next lines - take the last word or chord event plus a short
+				// tail. `[length:]` is recorded in meta but not applied: everything is absolute
+				// song time, so a tag must never stretch a line behind the viewer's back.
 				const lastWord = words.length > 0 ? words[words.length - 1].time : line.time;
 				const lastChord = line.chords?.length ? line.chords[line.chords.length - 1].time : line.time;
-				lineEndTime = result.meta?.length ?? Math.max(lastWord, lastChord) + 3000;
+				lineEndTime = Math.max(lastWord, lastChord) + 3000;
 			}
 
 			line.duration = (lineEndTime - line.time);
@@ -262,8 +263,10 @@ export function lyricsParser(lrc: string): Lyric {
 		}
 	}
 
-	// Determine total duration
-	// TODO: Support tag length for total duration - and only adjust if < expected duration
+	// Determine total duration.
+	// `[length:]` and `[offset:]` are parsed into meta and otherwise ignored - if they are ever
+	// supported, they are applied once, to every value, and the LRC file is rebuilt (rather
+	// than each consumer adjusting times differently).
 	if (issues.length > 0) {
 		result.issues = issues;
 	}
@@ -274,7 +277,7 @@ export function lyricsParser(lrc: string): Lyric {
 		return result;
 	}
 	const lastLine = result.lines[result.lines.length - 1];
-	result.duration = Math.max(lastLine.time + lastLine.duration, result.meta?.length ?? 0);
+	result.duration = lastLine.time + lastLine.duration;
 
 	return result;
 }

@@ -118,3 +118,13 @@ test('a queued group is rendered semi-transparent while it waits', () => {
 	expect(round(opacities(bodyOf(4000)))).toEqual([1, 0.65]);
 	expect(round(opacities(bodyOf(5000)))).toEqual([1, 0.825]);
 });
+
+test('a [offset:] tag does not shift the highlight', () => {
+	// Cues are built on absolute song time, and so are the lyrics: the tag is recorded in meta
+	// and ignored, so highlighting must be identical whether it is present or not.
+	const shifted = `[offset:+2000]\n${LRC}`;
+
+	expect(renderAt(shifted, 10400).activeWords).toEqual(renderAt(LRC, 10400).activeWords);
+	expect(renderAt(shifted, 10400).activeWords.length).toBeGreaterThan(0);
+	expect(renderAt(shifted, 9999).activeWords).toEqual([]);
+});
