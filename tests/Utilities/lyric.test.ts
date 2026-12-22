@@ -1,16 +1,28 @@
 import { expect, test } from 'vitest';
 import { lyricsParser, parseTime } from '@shared/parsers/lyrics/LyricsFileParser';
 import { LyricFormatVersion } from '@shared/parsers/lyrics/Lyrics';
+import type { Line } from '@shared/parsers/lyrics/Lyrics';
+
+/** Words must tile the line text: no empty words, no missing characters. */
+function expectTiled(line: Line) {
+	const words = line.words ?? [];
+	expect(words.map((word) => word.text).join('')).toBe(line.text);
+	for (const word of words) {
+		expect(word.text.length).toBeGreaterThan(0);
+	}
+}
 
 test('Basic Error Handling', () => {
 	expect(() => lyricsParser('')).toThrowError('Empty LRC Data');
 	expect(() => lyricsParser('  \t\n\r\n')).toThrowError('Empty LRC Data');
 });
 
-test('Mixing Format Types Error Handling', () => {
-	// It makes no sense to use repeated verses, and absolute word times
-	expect(() => lyricsParser('[00:07.75][00:07.75]{00:09.15,G}( I n t {00:10.51,A#dim}r o ) {00:12.44,C} {00:13.63,G}')).toThrowError(/not supported with extended/);
-	expect(() => lyricsParser('[00:07.75][00:07.75]<00:09.15>Hello')).toThrowError(/not supported with extended/);
+test('Repeated line timestamps are rejected for every format', () => {
+	expect(() => lyricsParser('[00:07.75][00:07.75]{00:09.15,G}( I n t {00:10.51,A#dim}r o ) {00:12.44,C} {00:13.63,G}')).toThrowError(
+		/Repeated line timestamps are not supported/
+	);
+	expect(() => lyricsParser('[00:07.75][00:07.75]<00:09.15>Hello')).toThrowError(/Repeated line timestamps are not supported/);
+	expect(() => lyricsParser('[00:07.75][00:08.75] < > { }Hello')).toThrowError(/Repeated line timestamps/);
 });
 
 test('Correct Type Detection', () => {
@@ -18,190 +30,129 @@ test('Correct Type Detection', () => {
 	expect(lyricsParser('[00:07.75]Hello').type).toBe(LyricFormatVersion.Basic);
 	expect(lyricsParser('[00:07.75]{ } Hello').type).toBe(LyricFormatVersion.Basic);
 	expect(lyricsParser('[00:07.75] < > { }Hello').type).toBe(LyricFormatVersion.Basic);
-	expect(lyricsParser('[00:07.75][00:08.75] < > { }Hello').type).toBe(LyricFormatVersion.Basic);
 
-	// Extended
+	// Extended - and `{}` word times without chords are Extended too, not Basic
 	expect(lyricsParser('[00:07.75]<00:00.00> { }Hello').type).toBe(LyricFormatVersion.Extended);
+	expect(lyricsParser('[00:07.75]{00:00.00} { }Hello').type).toBe(LyricFormatVersion.Extended);
 
-	// Chords (even though <  > shows up, chord checked first)
+	// Chords - either bracket style, chords win over plain word times
 	expect(lyricsParser('[00:07.75]{00:00.00,C} { }Hello').type).toBe(LyricFormatVersion.Chords);
 	expect(lyricsParser('[00:07.75]{00:00.00,C} <00:00.00> { }Hello').type).toBe(LyricFormatVersion.Chords);
+	expect(lyricsParser('[00:07.75]<00:00.00,C>Hello').type).toBe(LyricFormatVersion.Chords);
 });
 
-test('Expected Chords/Extended Times', () => {
-	let lyric = lyricsParser(`[00:00.00]{00:01.00,G}{00:02.00}`);
-	expect(lyric.lines[0].time).toBe(0);
-	expect(lyric.lines[0].duration).toBe(5000);
-	expect(lyric.lines[0].words![0].time).toBe(1000);
-	expect(lyric.lines[0].words![0].duration).toBe(1000);
-	expect(lyric.lines[0].words![1].time).toBe(2000);
-	expect(lyric.lines[0].words![1].duration).toBe(3000);
-	expect(lyric.duration).toBe(5000);
+test('Basic parse: text, times and durations', () => {
+	const lyric = lyricsParser(`
+	[00:07.75] ( I n t r o )
+	[00:28.25] ( I n t r o ) Hi `);
 
-	lyric = lyricsParser(`
-	[00:00.00]{00:01.00,G}{00:02.00}
-	[00:05.00]{00:06.00,G}{00:10.00}`);
-	expect(lyric.lines[0].time).toBe(0);
-	expect(lyric.lines[0].duration).toBe(5000);
-	expect(lyric.lines[0].words![0].time).toBe(1000);
-	expect(lyric.lines[0].words![0].duration).toBe(1000);
-	expect(lyric.lines[0].words![1].time).toBe(2000);
-	expect(lyric.lines[0].words![1].duration).toBe(3000);
-	expect(lyric.lines[1].time).toBe(5000);
-	expect(lyric.lines[1].duration).toBe(5000 + 3000);
-	expect(lyric.lines[1].words![0].time).toBe(6000);
-	expect(lyric.lines[1].words![0].duration).toBe(4000);
-	expect(lyric.lines[1].words![1].time).toBe(10000);
-	expect(lyric.lines[1].words![1].duration).toBe(3000);
-	expect(lyric.duration).toBe(13000);
-
-	lyric = lyricsParser(`
-	[00:00.00]{00:01.00,G}{00:02.00}
-	[00:05.00]{00:06.00,G}`);
-	expect(lyric.lines[0].time).toBe(0);
-	expect(lyric.lines[0].duration).toBe(5000);
-	expect(lyric.lines[1].time).toBe(5000);
-	expect(lyric.lines[1].words![0].time).toBe(6000);
-	expect(lyric.lines[1].words![0].duration).toBe(3000);
-	expect(lyric.lines[1].duration).toBe(4000);
-	expect(lyric.duration).toBe(9000);
-
-	lyric = lyricsParser(`
-	[00:00.00]{00:01.00,G}
-	[00:05.00]{00:06.00,G}`);
-	expect(lyric.lines[0].time).toBe(0);
-	expect(lyric.lines[0].duration).toBe(5000);
-	expect(lyric.lines[1].time).toBe(5000);
-	expect(lyric.lines[1].duration).toBe(4000);
-	expect(lyric.duration).toBe(9000);
-
-	lyric = lyricsParser(`
-	[00:00.00]<00:00.50><00:01.00>
-	[00:05.00]<00:06.00>`);
-	expect(lyric.lines[0].time).toBe(0);
-	expect(lyric.lines[0].duration).toBe(5000);
-	expect(lyric.lines[1].time).toBe(5000);
-	expect(lyric.lines[1].duration).toBe(4000);
-	expect(lyric.duration).toBe(9000);
+	expect(lyric.type).toBe(LyricFormatVersion.Basic);
+	expect(lyric.lines.length).toBe(2);
+	expect(lyric.lines[0].text).toBe('( I n t r o )');
+	expect(lyric.lines[0].time).toBe(parseTime('00:07.75'));
+	expect(lyric.lines[0].duration).toBe((parseTime('00:28.25') - parseTime('00:07.75')) * 0.95);
+	expect(lyric.lines[0].words).toBeUndefined();
+	expect(lyric.lines[1].text).toBe('( I n t r o ) Hi');
+	expect(lyric.lines[1].time).toBe(parseTime('00:28.25'));
+	expect(lyric.lines[1].duration).toBe(10000);
+	expect(lyric.duration).toBe(parseTime('00:28.25') + 10000);
 });
 
-test('Expected Chords Parsed', () => {
+test('Instrumental (timestamp only) lines are kept', () => {
+	const lyric = lyricsParser('[00:07.75]hello\n[00:12.00]\n[00:20.00]bye');
+
+	expect(lyric.lines.length).toBe(3);
+	expect(lyric.lines.map((line) => line.text)).toEqual(['hello', '', 'bye']);
+	expect(lyric.lines[1].time).toBe(12000);
+	expect(lyric.lines[1].words).toBeUndefined();
+});
+
+test('Chords: harmony timeline is separate from the words', () => {
 	const lyric = lyricsParser(`
 	[00:07.75]{00:09.15,G}( I n t {00:10.51,A#dim}r o ){00:12.44,C}{00:13.63,G}
 	[00:28.25]{00:28.80,G}( I n t {00:30.03,A#dim}r o ){00:32.12,C}{00:33.36,G} Hi `);
 
 	expect(lyric.type).toBe(LyricFormatVersion.Chords);
 	expect(lyric.lines.length).toBe(2);
+
+	const first = lyric.lines[0];
+	expect(first.time).toBe(parseTime('00:07.75'));
+	expect(first.duration).toBe(parseTime('00:28.25') - parseTime('00:07.75'));
+	expect(first.text).toBe('( I n t r o )');
+	expectTiled(first);
+
+	// Chords are events on their own timeline - including the ones without a word
+	expect(first.chords).toEqual([
+		{ time: parseTime('00:09.15'), chord: 'G' },
+		{ time: parseTime('00:10.51'), chord: 'A#dim' },
+		{ time: parseTime('00:12.44'), chord: 'C' },
+		{ time: parseTime('00:13.63'), chord: 'G' }
+	]);
+
+	// Words only carry text + timing now; a chord on its own adds no word
+	expect(first.words?.length).toBe(2);
+	expect(first.words![0]).toEqual({ time: parseTime('00:09.15'), duration: parseTime('00:10.51') - parseTime('00:09.15'), text: '( I n t ' });
+	expect(first.words![1].text).toBe('r o )');
+
+	const second = lyric.lines[1];
+	expect(second.text).toBe('( I n t r o ) Hi');
+	expectTiled(second);
+	expect(second.words?.length).toBe(3);
+
+	// Last line ends 3s after its last event (the final chord at 00:33.36)
+	expect(second.duration).toBe(parseTime('00:33.36') - parseTime('00:28.25') + 3000);
 	expect(lyric.duration).toBe(parseTime('00:33.36') + 3000);
-
-	expect(lyric.lines[0].text).toBe('( I n t r o )');
-	expect(lyric.lines[0].time).toBe(parseTime('00:07.75'));
-	expect(lyric.lines[0].duration).toBe(parseTime('00:28.25') - parseTime('00:07.75'));
-
-	expect(lyric.lines[0].words?.length).toBe(4);
-	expect(lyric.lines[0].words![0].text).toBe('( I n t ');
-	expect(lyric.lines[0].words![0].chord).toBe('G');
-	expect(lyric.lines[0].words![0].time).toBe(parseTime('00:09.15'));
-	expect(lyric.lines[0].words![1].text).toBe('r o )');
-	expect(lyric.lines[0].words![1].chord).toBe('A#dim');
-	expect(lyric.lines[0].words![1].time).toBe(parseTime('00:10.51'));
-	expect(lyric.lines[0].words![2].text).toBe('');
-	expect(lyric.lines[0].words![2].chord).toBe('C');
-	expect(lyric.lines[0].words![2].time).toBe(parseTime('00:12.44'));
-	expect(lyric.lines[0].words![3].text).toBe('');
-	expect(lyric.lines[0].words![3].chord).toBe('G');
-	expect(lyric.lines[0].words![3].time).toBe(parseTime('00:13.63'));
-
-	expect(lyric.lines[1].text).toBe('( I n t r o ) Hi');
-	expect(lyric.lines[1].time).toBe(parseTime('00:28.25'));
-	expect(lyric.lines[1].duration).toBe(parseTime('00:33.36') - parseTime('00:28.25') + 3000);
-	expect(lyric.lines[1].words?.length).toBe(4);
-	expect(lyric.lines[1].words![0].text).toBe('( I n t ');
-	expect(lyric.lines[1].words![0].chord).toBe('G');
-	expect(lyric.lines[1].words![0].time).toBe(parseTime('00:28.80'));
-	expect(lyric.lines[1].words![1].text).toBe('r o )');
-	expect(lyric.lines[1].words![1].chord).toBe('A#dim');
-	expect(lyric.lines[1].words![1].time).toBe(parseTime('00:30.03'));
-	expect(lyric.lines[1].words![2].text).toBe('');
-	expect(lyric.lines[1].words![2].chord).toBe('C');
-	expect(lyric.lines[1].words![2].time).toBe(parseTime('00:32.12'));
-	expect(lyric.lines[1].words![3].text).toBe(' Hi');
-	expect(lyric.lines[1].words![3].chord).toBe('G');
-	expect(lyric.lines[1].words![3].time).toBe(parseTime('00:33.36'));
 });
 
-test('Expected Extended Parsed', () => {
-	// Because there are chords, and <>, the chords trump
-	let lyric = lyricsParser(`
-	[00:07.75]{00:09.15,G}( I n t <00:10.51,A#dim>r o ) {00:12.44,C} {00:13.63,G}
-	[00:28.25]{00:28.80,G}( I n t {00:30.03,A#dim}r o ) {00:32.12,C} {00:33.36,G} Hi `);
+test('Chords: an instrumental line keeps its chord timeline and no words', () => {
+	const lyric = lyricsParser('[00:07.75]hello\n[00:12.00]{00:12.00,C}{00:14.00,G}\n[00:20.00]bye');
 
-	expect(lyric.type).toBe(LyricFormatVersion.Chords);
-	expect(lyric.lines.length).toBe(2);
-	//expect(lyric.duration).toBe(parseTime('00:33.36'));
-
-	// Because there are chords, in <> format, but, parser set to look for only extended: <> or chord {,} and neither was true
-	// falls back to basic
-	lyric = lyricsParser(`
-	[00:07.75]<00:09.15,G>( I n t <00:10.51,A#dim>r o ) <00:12.44,C> <00:13.63,G>
-	[00:28.25]<00:28.80,G>( I n t <00:30.03,A#dim>r o ) <00:32.12,C> <00:33.36,G> Hi `);
-
-	expect(lyric.type).toBe(LyricFormatVersion.Basic);
-
-	// Pure extended (besides chord extraction, extended and chord versions are the same)
-	lyric = lyricsParser(`
-	[00:07.75]<00:09.15>( I n t <00:10.51>r o ) <00:12.44> <00:13.63>
-	[00:28.25]<00:28.80>( I n t <00:30.03>r o ) <00:32.12> <00:33.36> Hi `);
-
-	expect(lyric.type).toBe(LyricFormatVersion.Extended);
+	const instrumental = lyric.lines[1];
+	expect(instrumental.text).toBe('');
+	expect(instrumental.words).toBeUndefined();
+	expect(instrumental.chords).toEqual([
+		{ time: 12000, chord: 'C' },
+		{ time: 14000, chord: 'G' }
+	]);
+	expect(instrumental.duration).toBe(20000 - 12000);
 });
 
-test('Expected Extended Parsed Times', () => {
+test('Chords: a chord in the middle of a word splits the highlight, not the text', () => {
+	const lyric = lyricsParser('[00:07.75]Hel{00:08.00,G}lo there');
+
+	const line = lyric.lines[0];
+	expect(line.text).toBe('Hello there');
+	expectTiled(line);
+	expect(line.words?.map((word) => [word.text, word.time])).toEqual([
+		['Hel', 7750],
+		['lo there', 8000]
+	]);
+	expect(line.chords).toEqual([{ time: 8000, chord: 'G' }]);
+});
+
+test('Extended: legacy angle bracket word times', () => {
 	const lyric = lyricsParser(`
 	[00:07.75]<00:09.15>( I n t <00:10.51>r o )<00:12.44><00:13.63>
 	[00:28.25]<00:28.80>( I n t <00:30.03>r o )<00:32.12><00:33.36> Hi`);
 
 	expect(lyric.type).toBe(LyricFormatVersion.Extended);
 	expect(lyric.lines.length).toBe(2);
+
+	const first = lyric.lines[0];
+	expect(first.text).toBe('( I n t r o )');
+	expectTiled(first);
+	expect(first.words?.map((word) => word.time)).toEqual([parseTime('00:09.15'), parseTime('00:10.51')]);
+	expect(first.chords).toBeUndefined();
+
+	const second = lyric.lines[1];
+	expect(second.text).toBe('( I n t r o ) Hi');
+	expectTiled(second);
+	expect(second.words?.map((word) => word.text)).toEqual(['( I n t ', 'r o )', ' Hi']);
+	expect(second.duration).toBe(parseTime('00:33.36') - parseTime('00:28.25') + 3000);
 	expect(lyric.duration).toBe(parseTime('00:33.36') + 3000);
-
-	expect(lyric.lines[0].text).toBe('( I n t r o )');
-	expect(lyric.lines[0].time).toBe(parseTime('00:07.75'));
-	expect(lyric.lines[0].duration).toBe(parseTime('00:28.25') - parseTime('00:07.75'));
-
-	expect(lyric.lines[0].words?.length).toBe(4);
-	expect(lyric.lines[0].words![0].text).toBe('( I n t ');
-	expect(lyric.lines[0].words![0].chord).toBeFalsy();
-	expect(lyric.lines[0].words![0].time).toBe(parseTime('00:09.15'));
-	expect(lyric.lines[0].words![1].text).toBe('r o )');
-	expect(lyric.lines[0].words![1].chord).toBeFalsy();
-	expect(lyric.lines[0].words![1].time).toBe(parseTime('00:10.51'));
-	expect(lyric.lines[0].words![2].text).toBe('');
-	expect(lyric.lines[0].words![2].chord).toBeFalsy();
-	expect(lyric.lines[0].words![2].time).toBe(parseTime('00:12.44'));
-	expect(lyric.lines[0].words![3].text).toBe('');
-	expect(lyric.lines[0].words![3].chord).toBeFalsy();
-	expect(lyric.lines[0].words![3].time).toBe(parseTime('00:13.63'));
-
-	expect(lyric.lines[1].text).toBe('( I n t r o ) Hi');
-	expect(lyric.lines[1].time).toBe(parseTime('00:28.25'));
-	expect(lyric.lines[1].duration).toBe(parseTime('00:33.36') - parseTime('00:28.25') + 3000);
-	expect(lyric.lines[1].words?.length).toBe(4);
-	expect(lyric.lines[1].words![0].text).toBe('( I n t ');
-	expect(lyric.lines[1].words![0].chord).toBeFalsy();
-	expect(lyric.lines[1].words![0].time).toBe(parseTime('00:28.80'));
-	expect(lyric.lines[1].words![1].text).toBe('r o )');
-	expect(lyric.lines[1].words![1].chord).toBeFalsy();
-	expect(lyric.lines[1].words![1].time).toBe(parseTime('00:30.03'));
-	expect(lyric.lines[1].words![2].text).toBe('');
-	expect(lyric.lines[1].words![2].chord).toBeFalsy();
-	expect(lyric.lines[1].words![2].time).toBe(parseTime('00:32.12'));
-	expect(lyric.lines[1].words![3].text).toBe(' Hi');
-	expect(lyric.lines[1].words![3].chord).toBeFalsy();
-	expect(lyric.lines[1].words![3].time).toBe(parseTime('00:33.36'));
 });
 
-test('Expected Extended Parsed Times With Initial Text', () => {
+test('Extended: text before the first inline token starts with the line', () => {
 	const lyric = lyricsParser(`
 	[00:07.75]Hello <00:09.15>( I n t <00:10.51>r o )<00:12.44><00:13.63>
 	[00:28.25]<00:28.80>( I n t <00:30.03>r o )<00:32.12><00:33.36> Hi
@@ -209,27 +160,34 @@ test('Expected Extended Parsed Times With Initial Text', () => {
 
 	expect(lyric.type).toBe(LyricFormatVersion.Extended);
 	expect(lyric.lines.length).toBe(3);
-	// //expect(lyric.duration).toBe(parseTime('00:33.36') + 3000);
 	expect(lyric.lines[0].text).toBe('Hello ( I n t r o )');
-	expect(lyric.lines[0].words?.length).toBe(5);
+	expect(lyric.lines[0].words?.length).toBe(3);
+	expect(lyric.lines[0].words![0].time).toBe(parseTime('00:07.75'));
+	expectTiled(lyric.lines[0]);
 	expect(lyric.lines[1].text).toBe('( I n t r o ) Hi');
-	expect(lyric.lines[1].words?.length).toBe(4);
 	expect(lyric.lines[2].text).toBe('Goodbye');
 	expect(lyric.lines[2].words?.length).toBe(1);
 });
 
-test('Expected Basic Parsed', () => {
+test('Line durations follow the next line for every format', () => {
 	const lyric = lyricsParser(`
-	[00:07.75] ( I n t r o )
-	[00:28.25] ( I n t r o ) Hi `);
+	[00:00.00]{00:01.00,G}one
+	[00:05.00]{00:06.00,G}two`);
 
-	expect(lyric.type).toBe(LyricFormatVersion.Basic);
-	expect(lyric.lines.length).toBe(2);
-	expect(lyric.duration).toBe(parseTime('00:28.25') + 10000);
+	expect(lyric.lines[0].time).toBe(0);
+	expect(lyric.lines[0].duration).toBe(5000);
+	expect(lyric.lines[0].words![0].time).toBe(1000);
+	expect(lyric.lines[0].words![0].duration).toBe(4000);
+	expect(lyric.lines[1].time).toBe(5000);
+	expect(lyric.lines[1].duration).toBe(6000 - 5000 + 3000);
+	expect(lyric.lines[1].words![0].duration).toBe(3000);
+	expect(lyric.duration).toBe(9000);
+});
 
-	expect(lyric.lines[0].text).toBe('( I n t r o )');
-	expect(lyric.lines[0].time).toBe(parseTime('00:07.75'));
-	expect(lyric.lines[0].duration).toBe((parseTime('00:28.25') - parseTime('00:07.75')) * .95);
-	expect(lyric.lines[1].text).toBe('( I n t r o ) Hi');
-	expect(lyric.lines[1].time).toBe(parseTime('00:28.25'));
+test('[length:] sets the total duration and the end of the last line', () => {
+	const lyric = lyricsParser('[length:00:20.00]\n[00:00.00]one\n[00:05.00]{00:06.00,G}two');
+
+	expect(lyric.meta?.length).toBe(20000);
+	expect(lyric.lines[1].duration).toBe(20000 - 5000);
+	expect(lyric.duration).toBe(20000);
 });

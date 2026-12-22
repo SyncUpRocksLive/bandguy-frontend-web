@@ -3,12 +3,15 @@
 	import Header from "./Header.svelte";
 	import { auth } from "@shared/ui/stores/Auth.svelte";
 	import Login from "@shared/ui/components/Login.svelte";
+	import ToastHost from "@shared/ui/components/ToastHost.svelte";
 	import { router } from "./Router.svelte";
 
 	const JAM_URL = "/jam";
 </script>
 
 <Header />
+
+<ToastHost />
 
 {#if auth.isAuthenticated === true && auth.canAccessMixingStation}
 	{#await import(`./Areas/${router.route.area}.svelte`)}

@@ -139,7 +139,7 @@ h1, h2, h3, h4, h5, h6, p, blockquote, figure, pre, dl, dd, ol, ul {
 .drop-shadow-\[0_6px_0_\#451a03\] { filter: drop-shadow(0 6px 0 #451a03); }
 .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, .25); }
 .shadow-\[8px_8px_0px_\#451a03\] { box-shadow: 8px 8px 0 #451a03; }
-.shadow-\[0_15px_50px_rgba\(0\2c 0\2c 0\2c 0\.9\)\] { box-shadow: 0 15px 50px rgba(0, 0, 0, .9); }
+.shadow-\[0_15px_50px_rgba\(0\,0\,0\,0\.9\)\] { box-shadow: 0 15px 50px rgba(0, 0, 0, .9); }
 .shadow-\[0_0_12px_\#fef3c7\] { box-shadow: 0 0 12px #fef3c7; }
 .rotate-45 { transform: rotate(45deg); }
 .group:hover .hover\:text-stone-950,
@@ -148,6 +148,7 @@ h1, h2, h3, h4, h5, h6, p, blockquote, figure, pre, dl, dd, ol, ul {
 .hover\:bg-amber-600:hover { background-color: #d97706; }
 .active\:translate-x-\[2px\]:active { transform: translateX(2px); }
 .active\:translate-y-\[2px\]:active { transform: translateY(2px); }
+.active\:shadow-none:active { box-shadow: none; }
 
 .bg-tobacco-burst {
   background: radial-gradient(circle at center, #78350f 0%, #1c1917 70%, #0c0a09 100%);
@@ -193,6 +194,8 @@ h1, h2, h3, h4, h5, h6, p, blockquote, figure, pre, dl, dd, ol, ul {
   width: min(100%, 420px);
   height: 208px;
   margin-inline: auto;
+  /* `scale-90 md:scale-100` on this element is intentionally neutralised:
+     the console sizes below are hand-tuned per breakpoint. */
   transform: none;
 }
 
@@ -234,8 +237,9 @@ h1, h2, h3, h4, h5, h6, p, blockquote, figure, pre, dl, dd, ol, ul {
 
 .top-1\/2 { top: 50%; }
 .left-1\/2 { left: 50%; }
-.left-\[6px\] { left: -6px; }
-.right-\[6px\] { right: -6px; }
+.-left-\[6px\] { left: -6px; }
+.-right-\[6px\] { right: -6px; }
+.h-5 { height: 1.25rem; }
 .top-1\/2 { top: 50%; }
 .-translate-x-1\/2 { transform: translateX(-50%); }
 .-translate-y-1\/2 { transform: translateY(-50%); }

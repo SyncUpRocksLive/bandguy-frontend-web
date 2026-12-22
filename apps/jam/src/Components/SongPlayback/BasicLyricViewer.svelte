@@ -1,19 +1,10 @@
 <script lang="ts">
-import type { Line, Lyric, Word } from '@shared/parsers/lyrics/Lyrics';
-import { LyricFormatVersion } from '@shared/parsers/lyrics/Lyrics';
+	import type { Lyric } from '@shared/parsers/lyrics/Lyrics';
+	import { buildDisplayLines, buildGroups, groupAlpha, visibleGroupsAt, type ChordMark, type DisplayCell, type DisplayLine, type DisplayGroup } from './lyricDisplay';
 
 	const LinesPerGroup = 2;
 	const VisibleGroups = 2;
-
-	interface LyricGroup {
-		groupRow: number;
-		groupIndex: number;
-		start: number;
-		end: number;
-		alpha: number;
-		duration: number;
-		lyricLines: Line[];
-	}
+	const LeadIndicatorThreshold = 2000;
 
 	interface Props {
 		lyrics: Lyric;
@@ -22,149 +13,71 @@ import { LyricFormatVersion } from '@shared/parsers/lyrics/Lyrics';
 
 	let { lyrics, tick }: Props = $props();
 
-	let groupData: LyricGroup[] = $state([]);
-	let visibleGroups: LyricGroup[] = $state([]);
+	/**
+	 * `[offset:+-ms]` is applied at playback time only - the stored timings are
+	 * never rewritten. Positive values show the lyrics earlier, which is the
+	 * usual LRC convention (the recording is ahead of the lyric timings).
+	 */
+	const playTick = $derived(tick - (lyrics.meta?.offset ?? 0));
 
-	function isLineActive(line: Line) {
-		return tick >= line.time && tick < line.time + line.duration;
+	const displayLines = $derived(buildDisplayLines(lyrics));
+
+	const groupData = $derived(buildGroups(displayLines, lyrics.duration, LinesPerGroup, VisibleGroups));
+
+	/**
+	 * A group holds its slot while it is on screen: the group that starts playing
+	 * stays where it is and the next group cues into the free slot, so lines never
+	 * jump from the bottom of the display to the top.
+	 */
+	const visibleGroups = $derived(visibleGroupsAt(groupData, playTick, VisibleGroups));
+
+	/**
+	 * Queued groups fade in over the time they wait, so a group that is only a
+	 * heartbeat away appears quickly and one that waits several seconds eases in
+	 * instead of snapping on.
+	 */
+	function opacityOf(group: DisplayGroup) {
+		return groupAlpha(groupData, group.key, playTick);
 	}
 
-	const LeadIndicatorThreshold = 2000;
-
-	function isWordActive(word: Word) {
-		return tick >= word.time && tick < word.time + word.duration;
+	function isLineActive(line: DisplayLine) {
+		return playTick >= line.time && playTick < line.time + line.duration;
 	}
 
-	function getNextUpcomingLine() {
-		if (!lyrics || !lyrics.lines || lyrics.lines.length === 0) {
-			return null;
-		}
-		return lyrics.lines.find(line => line.time > tick) ?? null;
+	/** A segment is highlighted for exactly its own time slot. */
+	function isCellActive(cell: DisplayCell) {
+		return playTick >= cell.time && playTick < cell.time + cell.duration;
 	}
 
-	function shouldShowLeadIndicator(line: Line) {
-		// TODO: For basic lyric, show indcator in first line... and, after any blank line
-
-		//const nextLine = getNextUpcomingLine();
-		//return nextLine === line && line.time - tick <= LeadIndicatorThreshold;
-		return true;
+	function isChordActive(mark: ChordMark) {
+		return playTick >= mark.time && playTick < mark.end;
 	}
 
-	function leadIndicatorWidth(line: Line) {
-		const remaining = line.time - tick;
+	function shouldShowLeadIndicator(line: DisplayLine) {
+		// TODO: For basic lyric, show indicator in first line... and, after any blank line
+		return line.time > playTick;
+	}
+
+	function leadIndicatorWidth(line: DisplayLine) {
+		const remaining = line.time - playTick;
 		if (remaining <= 0) {
 			return 0;
 		}
+
 		if (remaining >= LeadIndicatorThreshold) {
 			return 90;
 		}
+
 		return (remaining / LeadIndicatorThreshold) * 90;
 	}
-
-	// Initialize lyric groups whenever lyrics change
-	$effect(() => {
-		if (!lyrics || lyrics.lines.length === 0) {
-			groupData = [];
-			visibleGroups = [];
-			return;
-		}
-
-		// Build group data
-		const newGroupData: LyricGroup[] = [
-			{
-				groupRow: 0,
-				groupIndex: 0,
-				start: 0,
-				end: 0,
-				alpha: 100,
-				duration: 0,
-				lyricLines: []
-			}
-		];
-
-		for (let i = 0; i < lyrics.lines.length; ++i) {
-			const lyric = lyrics.lines[i];
-			const groupNumber = Math.floor(i / LinesPerGroup);
-			const groupExists = groupNumber < newGroupData.length;
-
-			let group: LyricGroup;
-			if (groupExists) {
-				group = newGroupData[groupNumber];
-			} else {
-				group = {
-					groupRow: groupNumber % VisibleGroups,
-					groupIndex: groupNumber,
-					start: lyric.time,
-					end: lyric.time,
-					duration: 0,
-					alpha: 100,
-					lyricLines: []
-				};
-				newGroupData.push(group);
-			}
-
-			group.lyricLines.push(lyric);
-
-			// Update group.end (next element's start)
-			if (i + 1 >= lyrics.lines.length) {
-				group.end = lyrics.duration;
-			} else {
-				group.end = lyrics.lines[i + 1].time;
-			}
-		}
-
-		// Calculate durations
-		newGroupData.forEach(g => {
-			g.duration = g.end - g.start;
-		});
-
-		groupData = newGroupData;
-	});
-
-	// Update visible groups based on tick
-	$effect(() => {
-		if (!groupData || groupData.length === 0) {
-			visibleGroups = [];
-			return;
-		}
-
-		groupData.forEach(g => {
-			g.alpha = 1;
-		});
-
-		let firstGroup = groupData.findIndex(g => tick < g.start) - 1;
-
-		if (firstGroup >= 0) {
-			let g = groupData[firstGroup];
-			const midpoint = g.duration / 2;
-			const showPriorGroup = firstGroup > 0 && tick <= g.start + midpoint;
-
-			if (showPriorGroup) {
-				const fadeOut = 1.0 - (tick - g.start) / midpoint;
-				firstGroup = firstGroup - 1;
-				g = groupData[firstGroup];
-				// TODO: Change - not too frequent updates, but more granular steps
-				g.alpha = Math.max(.3, fadeOut / 100);
-			}
-
-			const rows = groupData
-				.slice(firstGroup, firstGroup + VisibleGroups)
-				.sort((a, b) => a.groupRow - b.groupRow);
-
-			visibleGroups = rows;
-		}
-	});
 </script>
 
 <div class="lyric-viewer">
 	<div class="lyric-groups">
-		{#each visibleGroups as group (group.groupIndex)}
-			<div
-				class="lyric-group"
-				style="opacity: {group.alpha}; transition: opacity 0.1s ease-out"
-			>
-				{#each group.lyricLines as line (line.time)}
-					<div class="lyric-line-wrapper {isLineActive(line) ? 'active' : ''}">
+		{#each visibleGroups as group (group.key)}
+			<div class="lyric-group" style:opacity={opacityOf(group)}>
+				{#each group.lines as line, lineIndex (lineIndex)}
+					<div class="lyric-line-wrapper" class:active={isLineActive(line)}>
 						{#if shouldShowLeadIndicator(line)}
 							<div class="line-lead-container">
 								<div class="line-lead" style="width: {leadIndicatorWidth(line)}%;"></div>
@@ -172,17 +85,34 @@ import { LyricFormatVersion } from '@shared/parsers/lyrics/Lyrics';
 						{/if}
 						<div class="lyric-line">
 							<div class="lyric-text">
-								{#if lyrics.type !== LyricFormatVersion.Basic && line.words}
-									{#each line.words as word (word.time)}
+								{#if line.hasText && line.cells.length > 0}
+									{#each line.cells as cell, index (index)}
 										<span class="word-group">
-											{#if lyrics.type === LyricFormatVersion.Chords}
-												<span class="chord-text {isWordActive(word) ? 'active' : ''}">{word.chord ?? '\u00A0'}</span>
+											{#if line.showChords}
+												<span class="chord-row">
+													{#if cell.chords.length > 0}
+														{#each cell.chords as mark, chordIndex (chordIndex)}
+															<span class="chord-text" class:active={isChordActive(mark)}>{mark.chord}</span>
+														{/each}
+													{:else}
+														<span class="chord-text">&nbsp;</span>
+													{/if}
+												</span>
 											{/if}
-											<span class="word-text {isWordActive(word) ? 'active' : ''}">{word.text}</span>
+											<span class="word-text" class:active={isCellActive(cell)}>{cell.text}</span>
 										</span>
 									{/each}
+								{:else if line.hasText}
+									<span class="word-text plain" class:active={isLineActive(line)}>{line.text}</span>
 								{:else}
-									{line.text}
+									<!-- Instrumental line: chord changes, nothing to sing -->
+									<span class="word-group">
+										<span class="chord-row">
+											{#each line.chords as mark, chordIndex (chordIndex)}
+												<span class="chord-text" class:active={isChordActive(mark)}>{mark.chord}</span>
+											{/each}
+										</span>
+									</span>
 								{/if}
 							</div>
 						</div>
@@ -213,6 +143,7 @@ import { LyricFormatVersion } from '@shared/parsers/lyrics/Lyrics';
 	}
 
 	.lyric-group {
+		transition: opacity 120ms linear;
 		display: flex;
 		flex-direction: column;
 		gap: 0.5rem;
@@ -253,9 +184,10 @@ import { LyricFormatVersion } from '@shared/parsers/lyrics/Lyrics';
 		display: inline-flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: 0.4rem;
 		padding: 0.25rem 0.5rem;
-		overflow: hidden;
+		/* Segments sit close so the text reads the way it is sung, but not so close
+		   that the chord label of one syllable runs into the next one. */
+		gap: 0.4rem;
 	}
 
 	.word-group,
@@ -267,18 +199,44 @@ import { LyricFormatVersion } from '@shared/parsers/lyrics/Lyrics';
 
 	.lyric-line {
 		position: relative;
-		z-index: 1;
-		font-size: 1.5rem;
-		font-weight: 500;
-		line-height: 1.4;
-		letter-spacing: 0.05em;
 	}
 
 	.word-group {
+		position: relative;
 		display: inline-flex;
+		/* Sized by its content, never squeezed by the flex line: a squeezed group
+		   would make the chord row overlap the next one. */
+		flex: 0 0 auto;
 		flex-direction: column;
-		align-items: center;
+		/* flex-start: chord and syllable have to share the same left edge. */
+		align-items: flex-start;
 		white-space: pre;
+	}
+
+	/*
+	 * A chord starts directly above the segment it belongs to: the change and the
+	 * syllable share the same time, so they share the same left edge. The row is a
+	 * normal in-flow box sized to its own content - a name that is wider than the
+	 * syllable pushes the following words right instead of running into the next
+	 * chord, and several chords on one segment keep the gap between them. The text
+	 * inside the group is left aligned too, so syllable and chord always start at
+	 * the same x.
+	 */
+	.chord-row {
+		display: flex;
+		flex-wrap: nowrap;
+		justify-content: flex-start;
+		/* Wide enough that two labels on one syllable never read as one word. */
+		gap: 0.75rem;
+		white-space: pre;
+		font-size: 0.9rem;
+		line-height: 1.1;
+	}
+
+	.chord-text {
+		/* Never shrink a label: shrinking moves its box origin, so the text of two
+		   labels would be drawn on top of each other instead of next to each other. */
+		flex: 0 0 auto;
 	}
 
 	.word-text,
@@ -286,16 +244,26 @@ import { LyricFormatVersion } from '@shared/parsers/lyrics/Lyrics';
 		white-space: pre;
 	}
 
-	.word-text.active,
+	.chord-text {
+		color: rgba(255, 255, 255, 0.7);
+	}
+
 	.chord-text.active {
 		color: #ff4d4f;
 	}
 
-	.chord-text {
-		font-size: 0.9rem;
-		color: rgba(255, 255, 255, 0.7);
-		min-height: 1.1rem;
-		line-height: 1.1;
+	.word-text {
+		color: rgba(255, 255, 255, 0.72);
+	}
+
+	/* The highlight is on or off - a segment is red for exactly its time slot. */
+	.word-text.active {
+		color: #ff4d4f;
+	}
+
+	/* Plain (Basic) lines have no segments, so they wrap normally. */
+	.word-text.plain {
+		white-space: normal;
 	}
 
 	.lyric-line-wrapper.active {
