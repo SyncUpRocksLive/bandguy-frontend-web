@@ -6,7 +6,7 @@
  *
  * Allowed outside of LRC syntax tokens:
  *  - letters (any language) and numbers
- *  - spaces (tabs / non-breaking spaces are normalised to a single space)
+ *  - spaces
  *  - LRC characters: [ ] { } , : .
  *  - basic punctuation: ! ? @ # ( ) - + & ' ~ " *
  * Everything else is stripped (< > / \ | = " ; % ` ...).
@@ -27,10 +27,19 @@
  * Carriage returns are stripped as well: `\n` is the only line break, so CRLF
  * (Windows) and lone CR endings both end up without a `\r`. Line-ending
  * normalisation is never reported as dropped content.
+ *
+ * Normalised rather than stripped (accepted, counted in `normalizedCharacters`):
+ *  - typographic quotes, dashes and ellipses -> ASCII equivalents
+ *  - tabs and unicode spaces -> a single space
+ *  - unicode line separators (U+2028/U+2029) -> `\n`
+ *  - zero-width / formatting characters, including a byte order mark -> removed
+ * Lyrics pasted from a web page are full of these. Counting them as unsupported is
+ * what made a line with a curly apostrophe unsaveable, with an error naming no
+ * character at all. Only `strippedCharacters` is ever a reason to reject a lyric.
  */
 
 import { firstLrcError, scanLrc, type LrcIssue } from './LrcGrammar';
-import { lyricTokenRegex } from './LrcGrammar';
+import { LRC_TOKEN_SOURCE, lyricMetadataLineRegex, lyricTokenRegex } from './LrcGrammar';
 
 /** Allowed LRC syntax characters. */
 const ALLOWED_LRC_CHARS = '[]{},:.';
@@ -59,12 +68,16 @@ export interface LyricSanitizeResult {
 	/** Clean lyric text. May be empty when the input was empty or all garbage. */
 	text: string;
 	/**
-	 * Number of unsupported characters that were stripped, plus tabs /
-	 * non-breaking spaces normalised to a space. This is what a validator should
-	 * report on: whitespace tidy-up (blank lines, trailing spaces) is not
-	 * counted here, only genuinely invalid content.
+	 * Number of genuinely unsupported characters that were stripped. This is the only
+	 * counter a validator may reject on: nothing here can be stored safely.
 	 */
 	strippedCharacters: number;
+	/**
+	 * Number of characters that were accepted after normalisation: typographic quotes and
+	 * dashes mapped to ASCII, unicode spaces to a single space, invisible formatting
+	 * characters and byte order marks dropped. Cleaned, not lost - never a rejection.
+	 */
+	normalizedCharacters: number;
 	/**
 	 * Where the first unsupported character was found, or `null` when nothing but
 	 * whitespace was normalised. Used for the "why did it fail" message.
@@ -132,6 +145,58 @@ export function validateLyricLimits(text: string): string | null {
 	return null;
 }
 
+/**
+ * Typographic characters that mean the same thing as an ASCII character. Lyrics pasted
+ * from a web page are full of them (curly quotes, en dashes, ellipsis) and they are not
+ * script payloads, so they are *normalised* rather than rejected.
+ */
+const TYPOGRAPHIC_MAP: Readonly<Record<string, string>> = {
+	'‘': "'",
+	'’': "'",
+	'‚': "'",
+	'‛': "'",
+	'′': "'",
+	'“': '"',
+	'”': '"',
+	'„': '"',
+	'‟': '"',
+	'″': '"',
+	'‐': '-',
+	'‑': '-',
+	'‒': '-',
+	'–': '-',
+	'—': '-',
+	'―': '-',
+	'−': '-',
+	'…': '...'
+};
+
+/** Zero-width / formatting characters: dropped, because they carry no lyric content. */
+const INVISIBLE = /[\u00ad\u200b-\u200d\u2060\ufeff]/;
+
+/** Unicode spaces (and tabs) become a single space. */
+const UNICODE_SPACE = /[\t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/;
+
+/** Unicode line separators become the one line break the format understands. */
+const LINE_SEPARATOR = /[\u2028\u2029]/;
+
+/**
+ * Maps a character to its stored form, or returns `null` when it is not a known
+ * normalisation. Normalisations are reported separately from stripped characters: they
+ * are accepted, never a reason to reject a lyric.
+ */
+export function normalizeLyricCharacter(char: string): string | null {
+	if (UNICODE_SPACE.test(char)) {
+		return ' ';
+	}
+
+	if (INVISIBLE.test(char)) {
+		return '';
+	}
+
+	return TYPOGRAPHIC_MAP[char] ?? null;
+}
+
 export function isAllowedLyricCharacter(char: string): boolean {
 	return (
 		char === ' ' ||
@@ -154,17 +219,26 @@ export function sanitizeLyrics(input: string | null | undefined): LyricSanitizeR
 	const normalized = normalizeLineEndings(input ?? '');
 
 	if (normalized.length === 0) {
-		return { text: '', strippedCharacters: 0, firstInvalid: null, changed: false };
+		return { text: '', strippedCharacters: 0, normalizedCharacters: 0, firstInvalid: null, changed: false };
 	}
 
-	// Ranges covered by recognised LRC syntax tokens are kept verbatim.
+	// Ranges covered by recognised LRC syntax tokens are kept verbatim, and so are metadata
+	// lines: `[re:www.megalobiz.com/lrc/maker]` is legitimate LRC, and a real library had five
+	// files rejected only because the URL's slashes are not allowed in lyric text.
 	const protectedRanges: Array<[number, number]> = [];
 	for (const match of normalized.matchAll(LRC_TOKEN)) {
 		protectedRanges.push([match.index, match.index + match[0].length]);
 	}
 
+	for (const match of normalized.matchAll(lyricMetadataLineRegex())) {
+		protectedRanges.push([match.index, match.index + match[0].length]);
+	}
+
+	protectedRanges.sort((left, right) => left[0] - right[0]);
+
 	let sanitized = '';
 	let strippedCharacters = 0;
+	let normalizedCharacters = 0;
 	let firstInvalid: InvalidLyricCharacter | null = null;
 	let line = 1;
 	let column = 1;
@@ -189,16 +263,23 @@ export function sanitizeLyrics(input: string | null | undefined): LyricSanitizeR
 			continue;
 		}
 
-		if (char === '\n') {
-			sanitized += char;
+		if (char === '\n' || LINE_SEPARATOR.test(char)) {
+			sanitized += '\n';
+			if (char !== '\n') {
+				normalizedCharacters++;
+			}
+
 			line++;
 			column = 1;
 			continue;
 		}
 
-		if (char === '\t' || char === '\u00a0') {
-			sanitized += ' ';
-			strippedCharacters++;
+		// Accepted after cleaning: curly quotes, unicode spaces, zero-width junk. Counting
+		// these as stripped characters is what rejected lyrics pasted from a web page.
+		const replacement = normalizeLyricCharacter(char);
+		if (replacement !== null) {
+			sanitized += replacement;
+			normalizedCharacters++;
 			column++;
 			continue;
 		}
@@ -221,7 +302,7 @@ export function sanitizeLyrics(input: string | null | undefined): LyricSanitizeR
 		.filter((value) => value.length > 0)
 		.join('\n');
 
-	return { text, strippedCharacters, firstInvalid, changed: text !== normalized };
+	return { text, strippedCharacters, normalizedCharacters, firstInvalid, changed: text !== normalized };
 }
 
 export interface LyricValidationResult {

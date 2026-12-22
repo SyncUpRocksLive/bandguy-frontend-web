@@ -48,13 +48,20 @@
 				}
 
 				console.error(
-					`TextTrackEditor: Lyrics contain ${sanitized.strippedCharacters} unsupported character(s) (only whitespace was normalised).`
+					`TextTrackEditor: Lyrics contain ${sanitized.strippedCharacters} unsupported character(s).`
 				);
 
 				return [
 					false,
 					`Lyrics contain ${sanitized.strippedCharacters} unsupported character(s). Only letters, numbers, spaces and LRC punctuation ([ ] { } , : . ! ? @ # ( ) - + & ' ~ " *) are allowed.`
 				];
+			}
+
+			// Curly quotes, unicode spaces and zero-width characters are cleaned, not rejected.
+			if (sanitized.normalizedCharacters > 0) {
+				console.info(
+					`TextTrackEditor: Normalised ${sanitized.normalizedCharacters} character(s) (typographic quotes/dashes, unicode spaces, invisible characters) to plain text.`
+				);
 			}
 
 			// Structural check with the same grammar the parser uses - a file that

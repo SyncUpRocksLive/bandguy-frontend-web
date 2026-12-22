@@ -14,7 +14,8 @@ test('Normalises tabs and non-breaking spaces to a single space', () => {
 	const result = sanitizeLyrics('[00:07.75]Hello\tworld\u00a0again');
 
 	expect(result.text).toBe('[00:07.75]Hello world again');
-	expect(result.strippedCharacters).toBe(2);
+	expect(result.strippedCharacters).toBe(0);
+	expect(result.normalizedCharacters).toBe(2);
 	expect(result.changed).toBe(true);
 });
 
@@ -57,12 +58,14 @@ test('Reports the first invalid character on a single line', () => {
 	expect(result.firstInvalid).toEqual({ char: '<', codePoint: 0x3c, line: 1, column: 7 });
 });
 
-test('Tab normalisation is counted but not reported as an invalid character', () => {
+test('Whitespace is normalised, never rejected', () => {
 	const result = sanitizeLyrics('[00:00.00]a\tb');
 
 	expect(result.text).toBe('[00:00.00]a b');
-	expect(result.strippedCharacters).toBe(1);
+	expect(result.strippedCharacters).toBe(0);
+	expect(result.normalizedCharacters).toBe(1);
 	expect(result.firstInvalid).toBeNull();
+	expect(validateLyrics('[00:00.00]a\tb').valid).toBe(true);
 });
 
 test('Script payloads are stripped and cannot survive', () => {
@@ -96,7 +99,13 @@ test('Trims lines and removes empty lines', () => {
 });
 
 test('Handles empty input', () => {
-	expect(sanitizeLyrics('')).toEqual({ text: '', strippedCharacters: 0, firstInvalid: null, changed: false });
+	expect(sanitizeLyrics('')).toEqual({
+		text: '',
+		strippedCharacters: 0,
+		normalizedCharacters: 0,
+		firstInvalid: null,
+		changed: false
+	});
 	expect(sanitizeLyrics(null).text).toBe('');
 	expect(sanitizeLyrics(undefined).text).toBe('');
 	expect(sanitizeLyrics(' \t \n\r\n').text).toBe('');
@@ -191,16 +200,17 @@ test('validateLyrics reports limit problems alongside the grammar', () => {
 	expect(validateLyrics('').limitError).toBe('Lyric content cannot be empty.');
 });
 
-test('a byte order mark is treated as an ordinary unsupported character', () => {
-	// No BOM handling by design: files are assumed to be UTF-8, so the BOM is just
-	// U+FEFF, which is not an allowed lyric character. The editor reports it like any
-	// other invalid character instead of silently accepting or stripping it.
+test('a byte order mark is dropped as an invisible character', () => {
+	// No BOM handling by design: files are assumed to be UTF-8, so U+FEFF is just an
+	// invisible character. It is removed like any other zero-width character instead of
+	// being reported as unsupported - the same rule as the API.
 	const result = sanitizeLyrics('\uFEFF[00:00.00]Hello');
 
 	expect(result.text).toBe('[00:00.00]Hello');
-	expect(result.strippedCharacters).toBe(1);
-	expect(result.firstInvalid).toEqual({ char: '\uFEFF', codePoint: 0xfeff, line: 1, column: 1 });
-	expect(validateLyrics('\uFEFF[00:00.00]Hello').valid).toBe(false);
+	expect(result.strippedCharacters).toBe(0);
+	expect(result.normalizedCharacters).toBe(1);
+	expect(result.firstInvalid).toBeNull();
+	expect(validateLyrics('\uFEFF[00:00.00]Hello').valid).toBe(true);
 });
 
 test('invisible characters are escaped for the user message', () => {
@@ -210,4 +220,98 @@ test('invisible characters are escaped for the user message', () => {
 	expect(formatLyricCharacter('\u0000')).toBe('\\u0000');
 	expect(formatLyricCharacter('<')).toBe('<');
 	expect(formatLyricCharacter('é')).toBe('é');
+});
+
+test('accepts text pasted from a web page', () => {
+	// Regression: "She\u2019s a good girl" from a lyrics site used to be rejected because the
+	// apostrophe is U+2019, and a non-breaking space was counted as a stripped character
+	// (reported as an error with no offending character at all).
+	const pasted = '[00:12.20]She\u2019s a good girl';
+	const result = sanitizeLyrics(pasted);
+
+	expect(result.text).toBe("[00:12.20]She's a good girl");
+	expect(result.strippedCharacters).toBe(0);
+	expect(result.normalizedCharacters).toBe(1);
+	expect(result.firstInvalid).toBeNull();
+	expect(validateLyrics(pasted).valid).toBe(true);
+
+	const spaced = sanitizeLyrics("[00:12.20]She's\u00a0a\u00a0good\u00a0girl");
+
+	expect(spaced.text).toBe("[00:12.20]She's a good girl");
+	expect(spaced.strippedCharacters).toBe(0);
+	expect(spaced.normalizedCharacters).toBe(3);
+	expect(validateLyrics("[00:12.20]She's\u00a0a\u00a0good\u00a0girl").valid).toBe(true);
+});
+
+test('maps typographic quotes, dashes and ellipses to ASCII', () => {
+	const result = sanitizeLyrics('[00:12.20]He said \u201chi\u201d \u2013 oh\u2026 (it\u2019s \u2018fine\u2019)');
+
+	expect(result.text).toBe('[00:12.20]He said "hi" - oh... (it\'s \'fine\')');
+	expect(result.strippedCharacters).toBe(0);
+	expect(result.normalizedCharacters).toBe(7);
+});
+
+test('drops invisible formatting characters without rejecting the lyric', () => {
+	// Soft hyphen, zero-width space, zero-width joiner, word joiner and the byte order
+	// mark carry no lyric content - they are removed, not reported as unsupported.
+	const result = sanitizeLyrics('[00:12.20]She\u00ads\u200b \u200d\u2060 \ufeffgood girl');
+
+	expect(result.text).toBe('[00:12.20]Shes  good girl');
+	expect(result.strippedCharacters).toBe(0);
+	expect(result.normalizedCharacters).toBe(5);
+	expect(result.firstInvalid).toBeNull();
+});
+
+test('unicode line separators become line breaks instead of being swallowed', () => {
+	const result = sanitizeLyrics('[00:01.00]One\u2028[00:05.00]Two\u2029[00:09.00]Three');
+
+	expect(result.text).toBe('[00:01.00]One\n[00:05.00]Two\n[00:09.00]Three');
+	expect(result.strippedCharacters).toBe(0);
+	expect(result.normalizedCharacters).toBe(2);
+});
+
+test('normalisation is still stable on a second pass', () => {
+	const once = sanitizeLyrics('[00:12.20]She\u2019s \u2013 good\u2026');
+
+	expect(sanitizeLyrics(once.text)).toEqual({
+		text: once.text,
+		strippedCharacters: 0,
+		normalizedCharacters: 0,
+		firstInvalid: null,
+		changed: false
+	});
+});
+test('keeps metadata lines verbatim, including a URL value', () => {
+	// Real library file: [re:www.megalobiz.com/lrc/maker] is legitimate LRC metadata, and the
+	// slashes in it used to get the whole file rejected on save.
+	const input = [
+		'[ar:Chris Stapleton]',
+		'[re:www.megalobiz.com/lrc/maker]',
+		'[ve:v1.2.3]',
+		'[length:04:53.40]',
+		'[00:19.98]Used to spend my nights out in a barroom'
+	].join('\n');
+
+	const result = sanitizeLyrics(input);
+
+	expect(result.text).toBe(input);
+	expect(result.strippedCharacters).toBe(0);
+	expect(validateLyrics(input).valid).toBe(true);
+});
+
+test('a metadata value cannot smuggle markup', () => {
+	// '<' and '>' are not accepted in a metadata value either, so the line is sanitised like
+	// lyric text - the tag survives, the payload does not.
+	const result = sanitizeLyrics('[ti:<script>alert(1)</script>]\n[00:19.98]Hello');
+
+	expect(result.text).not.toMatch(/[<>]/);
+	expect(result.text).toContain('alert(1)');
+});
+
+test('a slash in lyric text is still rejected', () => {
+	// Only metadata values may carry URLs - the sung text keeps the strict character set.
+	const result = sanitizeLyrics('[00:19.98]and/or');
+
+	expect(result.strippedCharacters).toBe(1);
+	expect(result.firstInvalid).toEqual({ char: '/', codePoint: 0x2f, line: 1, column: 14 });
 });

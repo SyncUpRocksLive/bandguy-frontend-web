@@ -61,6 +61,19 @@ const TIME_VALUE = new RegExp(String.raw`^(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?$`)
 /** `[ar:Someone]` / `[length:03:12.34]` - tag, then value. */
 const METADATA_LINE = /^\[([A-Za-z][A-Za-z0-9 _-]*)\s*:\s*([^\]]*)\]$/;
 
+/**
+ * A whole metadata line, for the sanitizer: `[ar:Someone]`, `[re:www.example.com/lrc/maker]`,
+ * `[length:04:53.40]`. Metadata values are plain text that is never rendered as markup, so
+ * they may carry URLs and other punctuation the lyric body may not - but not `<` or `>`: a
+ * value containing those does not match, and is then sanitised like lyric text.
+ * Mirrored by <c>LyricSanitizer.LrcMetadataLine</c> in the API.
+ */
+export const LRC_METADATA_LINE_SOURCE = String.raw`\[[A-Za-z][A-Za-z0-9 _-]*[ \t]*:[ \t]*[^\]\r\n<>]*\]`;
+
+export function lyricMetadataLineRegex(): RegExp {
+	return new RegExp(LRC_METADATA_LINE_SOURCE, 'gm');
+}
+
 /** Start of something that was meant to be a token but is malformed. */
 const BROKEN_TOKEN = /[[{<]\d{1,3}:\d{2}/;
 
