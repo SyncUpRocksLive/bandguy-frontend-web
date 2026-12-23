@@ -2,8 +2,10 @@
 	import { tick } from 'svelte';
 	import { auth } from '@shared/ui/stores/Auth.svelte';
 	import { getCurrentUsage } from '@shared/services/syncuprocks/musician/Api';
+	import { friendlyRoles } from '@shared/services/syncuprocks/auth/Roles';
 	import type { MusicianCurrentUsage } from '@shared/services/syncuprocks/musician/Types';
 
+	let roles = $derived(friendlyRoles(auth.roles));
 	let show = $state(false);
 	let trigger = $state<HTMLButtonElement | null>(null);
 	let accountLink = $state<HTMLAnchorElement | null>(null);
@@ -114,6 +116,11 @@
 					<div class="user-info">
 						<span class="display-name">{auth.user.userProfileName}</span>
 						<span class="username">Signed in as @{auth.user.username}</span>
+						<ul class="role-list" aria-label="Your roles">
+							{#each roles as role (role)}
+								<li class="role-pill">{role}</li>
+							{/each}
+						</ul>
 					</div>
 
 					<div class="profile-actions">
@@ -294,6 +301,25 @@
 	.username {
 		color: #94a3b8;
 		font-size: 0.875rem;
+	}
+
+	.role-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin: 0.35rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.role-pill {
+		border: 1px solid rgba(96, 165, 250, 0.35);
+		border-radius: 999px;
+		padding: 0.15rem 0.6rem;
+		color: #bfdbfe;
+		background: rgba(96, 165, 250, 0.12);
+		font-size: 0.75rem;
+		font-weight: 600;
 	}
 
 	.profile-actions {
