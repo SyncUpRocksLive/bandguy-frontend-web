@@ -221,6 +221,7 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 	private cachedSyncStoreItems: SyncStoreItems | null = null;
 	private eventSource: EventSource | null = null;
 	private eventStreamKey: string | null = null;
+	private eventStreamReady = false;
 	private readonly messageListeners = new Set<(message: Message) => void>();
 	private readonly hostPeers = new Map<string, HostPeer>();
 	private guestPeer: GuestPeer | null = null;
@@ -317,27 +318,30 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 
 		this.eventSource = source;
 		this.eventStreamKey = streamKey;
+		this.eventStreamReady = false;
 		source.onmessage = (event) => this.handleIncomingMessage(source, event.data);
 		// Channel state snapshots are named SSE events, so they never reach onmessage.
 		source.addEventListener('ready', (event) => this.handleChannelSnapshot(source, (event as MessageEvent<string>).data, 'ready'));
 		source.addEventListener('host-changed', (event) => this.handleChannelSnapshot(source, (event as MessageEvent<string>).data, 'host-changed'));
+		source.addEventListener('state', (event) => this.handleChannelSnapshot(source, (event as MessageEvent<string>).data, 'state'));
+		source.addEventListener('host-ended', (event) => this.handleHostEndedEvent(source, (event as MessageEvent<string>).data));
 		source.onopen = () => {
 			if (this.eventSource !== source) return;
 			if (this.peerState?.peerMode === PeerOperationMode.Guest) {
-				LogInfo('Guest connected to signaling; creating host offer', 'SyncUpOrchestrator');
-				if (!this.guestPeer) {
-					void this.startGuestOffer().catch((error: unknown) => {
-						LogError(`Unable to start guest WebRTC connection: ${error}`, 'SyncUpOrchestrator');
-						this.updateGuestStatus('failed', false);
-					});
-				}
+				LogInfo('Guest connected to signaling; waiting for the channel state before negotiating', 'SyncUpOrchestrator');
 			} else {
 				LogInfo(`Host signaling stream ready for ${channel.friendlyName}`, 'SyncUpOrchestrator');
 			}
 		};
 		source.onerror = () => {
 			if (this.eventSource !== source) return;
+			if (source.readyState === EventSource.CLOSED) {
+				this.handleJamEnded('signaling stream closed by server');
+				return;
+			}
+
 			LogInfo(`Jam event stream interrupted (readyState=${source.readyState}); EventSource will retry`, 'SyncUpOrchestrator');
+			this.eventStreamReady = false;
 			if (this.peerState?.peerMode === PeerOperationMode.Guest && !this.peerState.webrtcConnected) {
 				this.updateGuestStatus(this.peerState.connectionHasBeenEstablished ? 'reconnecting' : 'waiting-for-host', false);
 			}
@@ -378,11 +382,11 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 	}
 
 	/**
-	 * Channel state snapshot (`ready` / `host-changed`). For a guest this is the only way to learn that host
-	 * ownership moved to a different connection, e.g. after the host reloaded and reclaimed it. A guest whose
-	 * SSE stayed open the whole time keeps retrying against the stale host connection until this arrives.
+	 * Channel state snapshot (`ready` / `host-changed` / `state`). Guest SSE is a peering-only channel:
+	 * `ready` is the authoritative host snapshot for a fresh connection and starts a new offer even when the
+	 * host connection is unchanged. Periodic `state` snapshots only re-point when the host or epoch changes.
 	 */
-	private handleChannelSnapshot(source: EventSource, rawData: string, eventName: 'ready' | 'host-changed') {
+	private handleChannelSnapshot(source: EventSource, rawData: string, eventName: 'ready' | 'host-changed' | 'state') {
 		if (this.eventSource !== source) return;
 
 		let parsed: unknown;
@@ -418,8 +422,11 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 					`${eventName}: host ownership moved to connection ${hostConnectionIdentifier} (epoch ${ownershipEpoch}); this connection is no longer the host`,
 					'SyncUpOrchestrator'
 				);
-			} else {
+				this.handleJamEnded('host ownership moved to another connection');
+			} else if (eventName !== 'state') {
 				LogInfo(`${eventName}: still the host connection (epoch ${ownershipEpoch})`, 'SyncUpOrchestrator');
+			} else {
+				LogVerbose(`${eventName}: still the host connection (epoch ${ownershipEpoch})`, 'SyncUpOrchestrator');
 			}
 			return;
 		}
@@ -432,26 +439,33 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 			return;
 		}
 
-		if (channel.connectionIdentifier === hostConnectionIdentifier && ownershipEpoch === currentEpoch) return;
+		if (eventName === 'ready') {
+			this.eventStreamReady = true;
+		}
 
-		LogInfo(
-			`${eventName}: guest re-pointing from host connection ${channel.connectionIdentifier} to ${hostConnectionIdentifier} (epoch ${ownershipEpoch})`,
-			'SyncUpOrchestrator'
-		);
+		const hostChanged = channel.connectionIdentifier !== hostConnectionIdentifier || ownershipEpoch !== currentEpoch;
+		if (hostChanged) {
+			LogInfo(
+				`${eventName}: guest re-pointing from host connection ${channel.connectionIdentifier} to ${hostConnectionIdentifier} (epoch ${ownershipEpoch})`,
+				'SyncUpOrchestrator'
+			);
 
-		peerStore.updateState({
-			peerChannelDetail: {
-				...channel,
-				connectionIdentifier: hostConnectionIdentifier,
-				ownershipEpoch
-			}
-		});
+			peerStore.updateState({
+				peerChannelDetail: {
+					...channel,
+					connectionIdentifier: hostConnectionIdentifier,
+					ownershipEpoch
+				}
+			});
+		} else if (eventName === 'ready') {
+			LogVerbose(`${eventName}: host connection is ${hostConnectionIdentifier} (epoch ${ownershipEpoch})`, 'SyncUpOrchestrator');
+		}
 
-		// startGuestOffer closes the stale peer connection to the previous host before offering to the new one
-		// and also updates the from-connection validation used by handleGuestSignal.
-		if (!state.webrtcConnected) {
+		// `ready` is the authoritative status snapshot for a fresh SSE connection, even when the host
+		// connection is unchanged. Periodic `state` events must not restart an in-flight negotiation.
+		if (!state.webrtcConnected && (eventName === 'ready' || hostChanged)) {
 			void this.startGuestOffer().catch((error: unknown) => {
-				LogError(`Unable to negotiate with the new host: ${error}`, 'SyncUpOrchestrator');
+				LogError(`Unable to negotiate with the host: ${error}`, 'SyncUpOrchestrator');
 				this.updateGuestStatus('failed', false);
 			});
 		}
@@ -984,8 +998,32 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 
 	private handleGuestKick() {
 		LogInfo('Host removed this client from the jam', 'SyncUpOrchestrator');
+		this.handleJamEnded('host removed this client');
+	}
+
+	private handleHostEndedEvent(source: EventSource, rawData: string) {
+		if (this.eventSource !== source) return;
+
+		let reason = 'host-ended';
+		try {
+			const parsed: unknown = JSON.parse(rawData);
+			if (isRecord(parsed) && typeof parsed.reason === 'string' && parsed.reason.length > 0) {
+				reason = parsed.reason;
+			}
+		} catch (error) {
+			LogError(`Unable to parse host-ended jam event: ${error}`, 'SyncUpOrchestrator');
+		}
+
+		LogInfo(`Jam host ended: ${reason}`, 'SyncUpOrchestrator');
+		this.handleJamEnded(reason);
+	}
+
+	private handleJamEnded(reason: string) {
+		LogInfo(`Jam session ended: ${reason}`, 'SyncUpOrchestrator');
 		this.closeEventStream();
 		this.closeAllPeerConnections();
+
+		const peerMode = this.peerState?.peerMode;
 		peerStore.updateState({
 			peerChannelDetail: null,
 			webrtcConnected: false,
@@ -993,7 +1031,8 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 			connectionHasBeenEstablished: false,
 			connectionStatus: 'idle',
 			connectedPeerCount: 0,
-			bandmates: []
+			bandmates: [],
+			peerRole: peerMode === PeerOperationMode.Host ? PeerRole.Leader : PeerRole.Player
 		});
 	}
 
@@ -1051,14 +1090,14 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 			const state = this.peerState;
 			if (state?.peerMode !== PeerOperationMode.Guest || state.webrtcConnected) return;
 			this.updateGuestStatus(state.connectionHasBeenEstablished ? 'reconnecting' : 'waiting-for-host', false);
-			if (this.eventSource?.readyState === EventSource.OPEN) {
+			if (this.eventSource?.readyState === EventSource.OPEN && this.eventStreamReady) {
 				LogInfo('Retrying guest SDP offer', 'SyncUpOrchestrator');
 				void this.startGuestOffer().catch((error: unknown) => {
 					LogError(`Guest SDP retry failed: ${error}`, 'SyncUpOrchestrator');
 					this.updateGuestStatus('failed', false);
 				});
 			} else {
-				LogVerbose('Guest retry deferred until signaling event stream reconnects', 'SyncUpOrchestrator');
+				LogVerbose('Guest retry deferred until the signaling event stream is ready', 'SyncUpOrchestrator');
 			}
 		}, delay);
 	}
@@ -1117,6 +1156,7 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 		this.eventSource.close();
 		this.eventSource = null;
 		this.eventStreamKey = null;
+		this.eventStreamReady = false;
 	}
 
 	private updateHostPeerCount() {

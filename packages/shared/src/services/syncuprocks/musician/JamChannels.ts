@@ -29,9 +29,13 @@ export interface JamChannelDetailJoin {
 
 export class JamChannels {
 	static async getChannelList() {
-		const data = await fetch(`/api/musician/jam/channel`, { method: "GET", headers: { "Content-Type": "application/json" }});
-		const json: ApiResponseBase<JamChannelDetail[]> = await data.json()
-		return json.data!;
+		const response = await fetch(`/api/musician/jam/channel`, { method: "GET", headers: { "Content-Type": "application/json" }});
+		const json: ApiResponseBase<JamChannelDetail[]> = await response.json()
+		if (!response.ok || !json.success) {
+			throw new Error(json.errorMessage ?? `Unable to load jam channels (${response.status})`);
+		}
+
+		return json.data ?? [];
 	}
 
 	static async createChannel(create: JamChannelDetailCreate) {
