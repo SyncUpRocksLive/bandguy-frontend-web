@@ -3,7 +3,7 @@ import type { Song, Track } from '@shared/services/syncuprocks/musician/Types';
 import { writable } from 'svelte/store';
 import { CreateSongCache } from '@/Support/Caches/SongCache';
 import { LogError, LogInfo, LogVerbose } from '@shared/services/Logger';
-import { getFilesetDataByVersion } from '@shared/services/syncuprocks/musician/Api';
+import { ownerLibrarySource, type LibrarySource } from '@/Support/Services/LibrarySource';
 import { lyricsParser } from '@shared/parsers/lyrics/LyricsFileParser';
 import type { Lyric } from '@shared/parsers/lyrics/Lyrics';
 import {
@@ -52,6 +52,9 @@ export interface SyncStoreItems {
 /** This store handles current song status, modes, tracks, setlists, etc */
 function createSyncStore() {
 	const songCache = CreateSongCache();
+
+	// Whoever owns the jam context decides where track bytes come from; playback just loads.
+	let trackSource: LibrarySource = ownerLibrarySource;
 
 	// Local mirror of the state
 	let state: SyncStoreItems;
@@ -231,8 +234,8 @@ function createSyncStore() {
 				return;
 			}
 
-			// load from API and cache
-			const data = await getFilesetDataByVersion(track.fileSetId!, track.versionNumber!);
+			// load from the active source and cache
+			const data = await trackSource.loadTrack(track);
 			trackState.loading = false;
 
 			if (data.ok) {
@@ -268,7 +271,10 @@ function createSyncStore() {
 	return {
 		subscribe,
 		updateState,
-		ensureCurrentSongLoaded
+		ensureCurrentSongLoaded,
+		setLibrarySource: (source: LibrarySource) => {
+			trackSource = source;
+		}
 	};
 }
 

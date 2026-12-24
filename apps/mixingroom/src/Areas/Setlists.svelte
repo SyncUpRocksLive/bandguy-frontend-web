@@ -76,7 +76,7 @@
 		loading = true;
 		error = null;
 		try {
-			const result = await getSetsOverview(auth.user.userId);
+			const result = await getSetsOverview();
 			if (result.ok) {
 				sets = result.value;
 			} else {

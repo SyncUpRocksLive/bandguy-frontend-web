@@ -5,7 +5,7 @@
 	import { peerStore } from "@/Stores/PeerStore.svelte"
 	import { syncStore } from "@/Stores/SyncStore.svelte";
 	import { Log } from '@shared/services/Logger';
-	import { getSetsOverview } from '@shared/services/syncuprocks/musician/Api';
+	import { librarySource } from '@/Stores/LibrarySource.svelte';
 	import type { SetOverview } from '@shared/services/syncuprocks/musician/Types';
 	import { PeerOperationMode, PeerRole } from '@/Types/Types';
 	import CreateJam from '../JamSessions/CreateJam.svelte';
@@ -13,12 +13,11 @@
 	import { msToHMS } from '@shared/display/DisplayHelpers';
 	import SongView from '@/Components/SongPlayback/SongView.svelte';
 
-	// TODO: When joined to a jam from a different host - we must load their setlist
+	// Reads the active library: the host's sets while in a jam, otherwise the signed-in musician's own.
 	let query = createQuery(() => ({
-		queryKey: ['my.setlist', auth.user?.userId ?? 'none'],
+		queryKey: ['sets.overview', $librarySource.key],
 		queryFn: async () => {
-			console.log("Fetching for user:", auth.user?.userId);
-			return await getSetsOverview(auth.user!.userId);
+			return await $librarySource.getSetsOverview();
 		},
 		refetchInterval: 600000,
 		staleTime: 0,

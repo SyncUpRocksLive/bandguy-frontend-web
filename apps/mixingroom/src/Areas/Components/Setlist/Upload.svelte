@@ -7,7 +7,7 @@
   let progress: number = 0;
   let errorMessage: string = "";
 
-  const uploadEndpoint: string = "/api/legacy/user/setslist/import";
+  const uploadEndpoint: string = "/api/musician/sets/import";
   const acceptedType: string = ".zip";
 
   const triggerPicker = (): void => fileInput.click();

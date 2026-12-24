@@ -5,7 +5,7 @@
 	import { SongPlayStatus } from "@/Types/Types";
 	import { LogInfo, LogVerbose } from "@shared/services/Logger";
 	import SongView from "@/Components/SongPlayback/SongView.svelte";
-	import { getSetComplete } from "@shared/services/syncuprocks/musician/Api";
+	import { librarySource } from "@/Stores/LibrarySource.svelte";
 	import type { Song } from "@shared/services/syncuprocks/musician/Types";
 
 	interface Props {
@@ -15,13 +15,13 @@
 	let { setId }: Props = $props();
 
 	const query = createQuery(() => ({
-		queryKey: ["setlist", $syncStore.currentSetId],
+		queryKey: ["setlist", $librarySource.key, $syncStore.currentSetId],
 		queryFn: async () => {
 			if (!$syncStore.currentSetId) return null;
 			LogVerbose(
 				`Downloading set overview for setId=${$syncStore.currentSetId}`,
 			);
-			return await getSetComplete($syncStore.currentSetId, false);
+			return await $librarySource.getSetComplete($syncStore.currentSetId);
 		},
 		refetchInterval: false,
 		staleTime: 0,

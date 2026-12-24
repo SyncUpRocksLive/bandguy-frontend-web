@@ -69,7 +69,7 @@
 		loading = true;
 		error = null;
 		try {
-			const result = await getSongsOverview(auth.user.userId);
+			const result = await getSongsOverview();
 			if (result.ok) {
 				songs = result.value.sort((a, b) => a.name.localeCompare(b.name));
 				console.log('Fetched songs:', songs);

@@ -13,6 +13,12 @@ export interface JamChannelDetail {
 	clientsPerJam: number;
 	/** Incremented whenever host ownership moves to a different connection. */
 	ownershipEpoch?: number;
+	/**
+	 * Short-lived read-only grant for the host's library. The host refreshes it from the SSE state snapshot and
+	 * distributes changes to guests over the peer data channel.
+	 */
+	jamTicket?: string;
+	jamTicketExpiresAtUtc?: number;
 }
 
 export interface JamChannelDetailCreate {

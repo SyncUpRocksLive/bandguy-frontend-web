@@ -101,6 +101,9 @@
 					tierName: joinedChannel.tierName,
 					clientsPerJam: joinedChannel.clientsPerJam,
 					ownershipEpoch: joinedChannel.ownershipEpoch ?? 0,
+					// The join response carries this connection's grant; the orchestrator adopts it from here.
+					jamTicket: joinedChannel.jamTicket,
+					jamTicketExpiresAtUtc: joinedChannel.jamTicketExpiresAtUtc,
 					status: isHost ? 'connected' : 'pending'
 				},
 				peerRole: isHost || isCoLeader ? PeerRole.Leader : PeerRole.Player,

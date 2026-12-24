@@ -4,6 +4,8 @@ import { peerStore, type Bandmate, type PeerStoreItems } from '@/Stores/PeerStor
 import { syncStore, type SyncStoreItems } from '@/Stores/SyncStore.svelte';
 import { PeerOperationMode, PeerRole, SongPlayStatus, type ISyncUpOrchestrator } from '@/Types/Types';
 import { JamChannels } from '@shared/services/syncuprocks/musician/JamChannels';
+import { jamLibrarySource, ownerLibrarySource } from '@/Support/Services/LibrarySource';
+import { librarySource } from '@/Stores/LibrarySource.svelte';
 import { Messages } from '@shared/services/syncuprocks/musician/MessageQueue';
 import {
 	MessageDataType,
@@ -53,6 +55,27 @@ interface BandRosterPacket {
 
 interface KickPacket {
 	type: 'kick';
+}
+
+interface JamTicketPacket {
+	type: 'jam-ticket';
+	token: string;
+	expiresAtUtc?: number;
+}
+
+/** The short-lived grant for the host's library that this connection currently holds. */
+interface JamTicketState {
+	token: string;
+	hostUserId?: string;
+	expiresAtUtc?: number;
+}
+
+function parseJamTicketPacket(value: unknown): JamTicketPacket | null {
+	if (!isRecord(value) || value.type !== 'jam-ticket' || typeof value.token !== 'string' || value.token.length === 0) {
+		return null;
+	}
+	const expiresAtUtc = typeof value.expiresAtUtc === 'number' ? value.expiresAtUtc : undefined;
+	return { type: 'jam-ticket', token: value.token, expiresAtUtc };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -218,6 +241,10 @@ function parsePlaybackPacket(value: unknown): PlaybackPacket | null {
 class SyncUpOrchestrator implements ISyncUpOrchestrator {
 	private peerOperationMode: PeerOperationMode | null = null;
 	private peerState: PeerStoreItems | null = null;
+	/** Host whose library SyncStore currently reads; null means the signed-in musician's own library. */
+	private trackSourceHostUser: string | null = null;
+	/** Jam-scoped grant for the host's library. Adopted from the channel detail, the SSE snapshot or the host. */
+	private jamTicket: JamTicketState | null = null;
 	private cachedSyncStoreItems: SyncStoreItems | null = null;
 	private eventSource: EventSource | null = null;
 	private eventStreamKey: string | null = null;
@@ -243,6 +270,8 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 
 	private handlePeerState(state: PeerStoreItems) {
 		this.peerState = state;
+		this.syncJamTicket(state);
+		this.syncTrackSource(state);
 		if (this.peerOperationMode !== state.peerMode) {
 			const previousMode = this.peerOperationMode;
 			LogInfo(`Peer mode changed from ${previousMode ?? 'uninitialized'} to ${state.peerMode}`, 'SyncUpOrchestrator');
@@ -274,6 +303,60 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 		}
 
 		this.syncEventStream(state);
+	}
+
+	/**
+	 * Adopt the grant carried by the channel detail (create, resume, join) and drop it when the channel is gone or
+	 * a different host now owns the jam - that host issues its own ticket, which arrives over WebRTC.
+	 */
+	private syncJamTicket(state: PeerStoreItems) {
+		const channel = state.peerChannelDetail;
+		if (!channel?.hostUser) {
+			this.jamTicket = null;
+			return;
+		}
+
+		const incoming = channel.jamTicket;
+		if (!incoming) {
+			// The new host has its own grant; it arrives over WebRTC once guest connections are up.
+			if (this.jamTicket && this.jamTicket.hostUserId !== channel.hostUser) {
+				this.jamTicket = null;
+			}
+			return;
+		}
+
+		// The detail can lag behind SSE/WebRTC rotations, so only take it when it is not older than what we hold.
+		const held = this.jamTicket;
+		const incomingExpiresAtUtc = channel.jamTicketExpiresAtUtc ?? 0;
+		const newer = !held
+			|| held.hostUserId !== channel.hostUser
+			|| (held.token !== incoming && incomingExpiresAtUtc >= (held.expiresAtUtc ?? 0));
+
+		if (newer) {
+			this.adoptJamTicket(channel.hostUser, incoming, channel.jamTicketExpiresAtUtc);
+		}
+	}
+
+	/**
+	 * Point SyncStore at the library its track bytes come from. Every peer-state path (create, join, resume,
+	 * host change, teardown) passes through here, so the store itself never has to know about jams.
+	 */
+	private syncTrackSource(state: PeerStoreItems) {
+		const hostUser = state.peerChannelDetail?.hostUser ?? null;
+		if (hostUser === this.trackSourceHostUser) return;
+
+		this.trackSourceHostUser = hostUser;
+		const source = hostUser
+			? jamLibrarySource(hostUser, () => this.jamTicket?.token)
+			: ownerLibrarySource;
+
+		// Playback and the library views read through the same source.
+		syncStore.setLibrarySource(source);
+		librarySource.set(source);
+		LogVerbose(
+			hostUser ? `Track reads now use host ${hostUser}'s library` : 'Track reads now use the local library',
+			'SyncUpOrchestrator'
+		);
 	}
 
 	private syncEventStream(state: PeerStoreItems) {
@@ -411,9 +494,19 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 
 		const ownershipEpoch = typeof ownershipEpochRaw === 'number' ? ownershipEpochRaw : 0;
 
+		const jamTicketRaw = parsed.jamTicket;
+		const jamTicketExpiresRaw = parsed.jamTicketExpiresAtUtc;
+		const snapshotTicket = typeof jamTicketRaw === 'string' ? jamTicketRaw : undefined;
+		const snapshotTicketExpiresAtUtc = typeof jamTicketExpiresRaw === 'number' ? jamTicketExpiresRaw : undefined;
+		const hostUserRaw = parsed.hostUser;
+		const snapshotHostUser = typeof hostUserRaw === 'string' && hostUserRaw.length > 0 ? hostUserRaw : undefined;
+
 		const state = this.peerState;
 		const channel = state?.peerChannelDetail;
 		if (!state || !channel) return;
+
+		// Keep the current grant regardless of role: the host distributes it, guests may still hold SSE open.
+		const ticketChanged = this.adoptJamTicket(snapshotHostUser ?? channel.hostUser, snapshotTicket, snapshotTicketExpiresAtUtc);
 
 		if (state.peerMode === PeerOperationMode.Host) {
 			// Ownership facts only. If the snapshot names a different connection, this tab no longer holds host.
@@ -427,6 +520,10 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 				LogInfo(`${eventName}: still the host connection (epoch ${ownershipEpoch})`, 'SyncUpOrchestrator');
 			} else {
 				LogVerbose(`${eventName}: still the host connection (epoch ${ownershipEpoch})`, 'SyncUpOrchestrator');
+			}
+
+			if (ticketChanged) {
+				LogVerbose(`${eventName}: adopted a refreshed jam ticket`, 'SyncUpOrchestrator');
 			}
 			return;
 		}
@@ -453,8 +550,13 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 			peerStore.updateState({
 				peerChannelDetail: {
 					...channel,
+					// Ownership moved: the new host's user id and its grant replace the previous ones, otherwise the
+					// shared library reads would keep pointing at the previous host.
+					hostUser: snapshotHostUser ?? channel.hostUser,
 					connectionIdentifier: hostConnectionIdentifier,
-					ownershipEpoch
+					ownershipEpoch,
+					jamTicket: snapshotTicket,
+					jamTicketExpiresAtUtc: snapshotTicketExpiresAtUtc
 				}
 			});
 		} else if (eventName === 'ready') {
@@ -587,6 +689,7 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 				LogInfo(`Host data channel open for ${peer.key} (session ${peer.sessionId})`, 'SyncUpOrchestrator');
 				this.broadcastBandmates();
 				this.broadcastPlaybackToPeer(peer);
+				this.sendJamTicketToPeer(peer);
 			};
 			peer.dataChannel.onmessage = (messageEvent) => this.handlePlaybackMessage(messageEvent.data, 'host');
 			peer.dataChannel.onerror = () => LogError(`Host data channel error for peer ${peer.key}`, 'SyncUpOrchestrator');
@@ -901,6 +1004,18 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 				this.handleGuestKick();
 				return;
 			}
+			if (parsed.type === 'jam-ticket') {
+				const ticket = parseJamTicketPacket(parsed);
+				if (!ticket) {
+					LogError('Received an invalid jam ticket from host', 'SyncUpOrchestrator');
+					return;
+				}
+				const hostUser = this.peerState?.peerChannelDetail?.hostUser;
+				if (this.adoptJamTicket(hostUser, ticket.token, ticket.expiresAtUtc)) {
+					LogVerbose('Adopted a refreshed jam ticket from the host', 'SyncUpOrchestrator');
+				}
+				return;
+			}
 		}
 
 		const packet = parsePlaybackPacket(parsed);
@@ -996,6 +1111,44 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 		}
 	}
 
+	/** Store a ticket received from the SSE snapshot or the host. True when the token changed. */
+	private adoptJamTicket(hostUser: string | undefined, token: string | undefined, expiresAtUtc: number | undefined): boolean {
+		if (!token) return false;
+
+		const changed = this.jamTicket?.token !== token;
+		this.jamTicket = { token, hostUserId: hostUser, expiresAtUtc };
+		if (!changed) return false;
+
+		if (this.peerOperationMode === PeerOperationMode.Host) {
+			this.broadcastJamTicket();
+		}
+
+		return true;
+	}
+
+	private jamTicketPacket(): string | null {
+		const ticket = this.jamTicket;
+		if (!ticket) return null;
+		return JSON.stringify({
+			type: 'jam-ticket',
+			token: ticket.token,
+			expiresAtUtc: ticket.expiresAtUtc
+		} satisfies JamTicketPacket);
+	}
+
+	private sendJamTicketToPeer(peer: HostPeer) {
+		const payload = this.jamTicketPacket();
+		if (payload) this.sendControlPacket(peer, payload);
+	}
+
+	private broadcastJamTicket() {
+		const payload = this.jamTicketPacket();
+		if (!payload) return;
+		for (const peer of this.hostPeers.values()) {
+			this.sendControlPacket(peer, payload);
+		}
+	}
+
 	private handleGuestKick() {
 		LogInfo('Host removed this client from the jam', 'SyncUpOrchestrator');
 		this.handleJamEnded('host removed this client');
@@ -1020,6 +1173,7 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 
 	private handleJamEnded(reason: string) {
 		LogInfo(`Jam session ended: ${reason}`, 'SyncUpOrchestrator');
+		this.jamTicket = null;
 		this.closeEventStream();
 		this.closeAllPeerConnections();
 
@@ -1231,6 +1385,7 @@ class SyncUpOrchestrator implements ISyncUpOrchestrator {
 	disconnect(): void {
 		this.closeEventStream();
 		this.closeAllPeerConnections();
+		this.jamTicket = null;
 		peerStore.updateState({
 			peerRole: PeerRole.Leader,
 			peerChannelDetail: null,
