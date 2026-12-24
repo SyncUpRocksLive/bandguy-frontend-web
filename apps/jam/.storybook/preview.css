@@ -1,4 +1,4 @@
 #storybook-root {
 	min-height: 100vh;
-	background: #171717;
+	background: var(--sg-bg-deep);
 }

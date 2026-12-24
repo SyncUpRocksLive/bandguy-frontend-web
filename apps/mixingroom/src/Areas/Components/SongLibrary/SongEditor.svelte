@@ -329,7 +329,7 @@
 		display: flex;
 		flex-direction: column;
 		height: 100%;
-		background-color: #fff;
+		background-color: var(--ed-bg);
 	}
 
 	.editor-header {
@@ -337,8 +337,8 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 20px 24px;
-		border-bottom: 1px solid #ddd;
-		background-color: #fafafa;
+		border-bottom: 1px solid var(--ed-border);
+		background-color: var(--ed-bg-alt);
 		flex-shrink: 0;
 	}
 
@@ -356,7 +356,7 @@
 		margin: 0;
 		font-size: 24px;
 		font-weight: 600;
-		color: #333;
+		color: var(--ed-text);
 	}
 
 	.edit-btn {
@@ -370,13 +370,13 @@
 	}
 
 	.edit-btn:hover {
-		background-color: #eee;
+		background-color: var(--ed-border-subtle);
 	}
 
 	.song-meta {
 		margin: 6px 0 0 0;
 		font-size: 13px;
-		color: #666;
+		color: var(--ed-text-muted);
 	}
 
 	.header-actions {

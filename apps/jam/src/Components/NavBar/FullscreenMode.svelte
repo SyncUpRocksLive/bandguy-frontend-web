@@ -47,7 +47,7 @@
 	.profile-button {
 		background: none;
 		border: none;
-		color: white;
+		color: var(--sg-text-strong);
 		cursor: pointer;
 		font-size: 1.5rem;
 		padding: 0.5rem;
@@ -56,7 +56,7 @@
 	}
 
 	.profile-button:hover {
-		background-color: rgba(255, 255, 255, 0.1);
+		background-color: var(--sg-border-subtle);
 	}
 
 	.profile-overlay {
@@ -65,7 +65,7 @@
 		left: 0;
 		width: 100%;
 		height: 100%;
-		background-color: rgba(0, 0, 0, 0.5);
+		background-color: var(--ed-overlay);
 		display: flex;
 		justify-content: center;
 		align-items: center;
@@ -73,7 +73,8 @@
 	}
 
 	.profile-popover {
-		background: white;
+		background: var(--ed-bg);
+		color: var(--ed-text);
 		border-radius: 0.5rem;
 		max-width: 300px;
 		width: 90%;
@@ -85,8 +86,8 @@
 		justify-content: space-between;
 		align-items: center;
 		padding: 1rem;
-		border-bottom: 1px solid #dee2e6;
-		background-color: #f8f9fa;
+		border-bottom: 1px solid var(--ed-border-subtle);
+		background-color: var(--ed-bg-alt);
 		border-radius: 0.5rem 0.5rem 0 0;
 	}
 
@@ -98,6 +99,7 @@
 	.profile-header button {
 		background: none;
 		border: none;
+		color: inherit;
 		font-size: 1.5rem;
 		cursor: pointer;
 		padding: 0;
@@ -111,7 +113,7 @@
 	}
 
 	.profile-header button:hover {
-		background-color: rgba(0, 0, 0, 0.1);
+		background-color: var(--ed-bg-hover);
 	}
 
 	.profile-body {
@@ -126,7 +128,7 @@
 	}
 
 	.username {
-		color: #6c757d;
+		color: var(--ed-text-muted);
 		font-size: 0.875rem;
 	}
 
@@ -137,7 +139,7 @@
 	}
 
 	.action-button {
-		background-color: #6c757d;
+		background-color: var(--ed-text-muted);
 		color: white;
 		border: none;
 		padding: 0.5rem 1rem;
@@ -148,14 +150,14 @@
 	}
 
 	.action-button:hover {
-		background-color: #5a6268;
+		background-color: var(--ed-bg-hover);
 	}
 
 	.logout-button {
-		background-color: #dc3545;
+		background-color: var(--sg-danger);
 	}
 
 	.logout-button:hover {
-		background-color: #c82333;
+		background-color: var(--sg-danger-hover);
 	}
 </style>

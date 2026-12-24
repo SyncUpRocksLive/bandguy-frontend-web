@@ -11,7 +11,7 @@
 <style>
 	.song-status {
 		overflow-wrap: anywhere;
-		color: aliceblue;
+		color: var(--sg-text-strong);
 		font-size: 0.85rem;
 		line-height: 1.3;
 	}

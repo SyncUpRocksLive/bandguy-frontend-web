@@ -48,20 +48,20 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 12px 16px;
-		background-color: #fff;
-		border-bottom: 1px solid #eee;
+		background-color: var(--ed-bg);
+		border-bottom: 1px solid var(--ed-border-subtle);
 		cursor: pointer;
 		transition: all 0.2s;
 		border-left: 4px solid transparent;
 	}
 
 	.track-card:hover {
-		background-color: #f9f9f9;
+		background-color: var(--ed-bg-hover);
 	}
 
 	.track-card.selected {
-		background-color: #e8f4ff;
-		border-left-color: #0066cc;
+		background-color: var(--ed-accent-soft);
+		border-left-color: var(--ed-accent);
 	}
 
 	.track-content {
@@ -85,7 +85,7 @@
 	.track-name {
 		font-size: 14px;
 		font-weight: 500;
-		color: #333;
+		color: var(--ed-text);
 		margin: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -101,9 +101,9 @@
 	}
 
 	.track-type {
-		color: #666;
+		color: var(--ed-text-muted);
 		padding: 2px 8px;
-		background-color: #f0f0f0;
+		background-color: var(--ed-bg-sunken);
 		border-radius: 2px;
 	}
 
@@ -115,23 +115,23 @@
 	}
 
 	.format-audio {
-		background-color: #dbe9f6;
-		color: #0052a3;
+		background-color: var(--ed-accent-soft);
+		color: var(--ed-accent-hover);
 	}
 
 	.format-metronome {
-		background-color: #fff3cd;
-		color: #856404;
+		background-color: var(--ed-warning-bg);
+		color: var(--ed-warning-strong);
 	}
 
 	.format-lyric {
-		background-color: #d1ecf1;
-		color: #0c5460;
+		background-color: var(--ed-accent-soft);
+		color: var(--ed-accent);
 	}
 
 	.format-tab {
-		background-color: #d1ecf1;
-		color: #0c5460;
+		background-color: var(--ed-accent-soft);
+		color: var(--ed-accent);
 	}
 
 	.btn-delete {

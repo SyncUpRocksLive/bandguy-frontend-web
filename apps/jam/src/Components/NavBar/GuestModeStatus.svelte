@@ -75,7 +75,7 @@
 	.status-button {
 		background: none;
 		border: none;
-		color: white;
+		color: var(--sg-text-strong);
 		cursor: pointer;
 		font-size: 1.5rem;
 		padding: 0.5rem;
@@ -84,7 +84,7 @@
 	}
 
 	.status-button:hover {
-		background-color: rgba(255, 255, 255, 0.1);
+		background-color: var(--sg-border-subtle);
 	}
 
 	.status-overlay {
@@ -93,7 +93,7 @@
 		left: 0;
 		width: 100%;
 		height: 100%;
-		background-color: rgba(4, 0, 36, 0.463);
+		background-color: var(--sg-surface-sunken);
 		display: flex;
 		justify-content: center;
 		align-items: center;
@@ -101,7 +101,8 @@
 	}
 
 	.status-popover {
-		background: rgb(74, 68, 150);
+		background: var(--sg-surface-solid);
+		color: var(--sg-text);
 		border-radius: 0.5rem;
 		max-width: 400px;
 		width: 90%;
@@ -113,7 +114,7 @@
 		justify-content: space-between;
 		align-items: center;
 		padding: 1rem;
-		border-bottom: 1px solid #dee2e6;
+		border-bottom: 1px solid var(--sg-border-subtle);
 		border-radius: 0.5rem 0.5rem 0 0;
 	}
 
@@ -125,6 +126,7 @@
 	.status-header button {
 		background: none;
 		border: none;
+		color: inherit;
 		font-size: 1.5rem;
 		cursor: pointer;
 		padding: 0;
@@ -138,7 +140,7 @@
 	}
 
 	.status-header button:hover {
-		background-color: rgba(0, 0, 0, 0.1);
+		background-color: var(--sg-border-subtle);
 	}
 
 	.status-body {
@@ -160,7 +162,7 @@
 		justify-content: space-between;
 		align-items: center;
 		padding: 0.5rem 0;
-		border-bottom: 1px solid #eee;
+		border-bottom: 1px solid var(--sg-border-subtle);
 	}
 
 	.band-item:last-child {
@@ -168,8 +170,8 @@
 	}
 
 	.leader-badge {
-		background-color: #ffc107;
-		color: #000;
+		background-color: var(--sg-warning);
+		color: var(--sg-bg-deep);
 		padding: 0.125rem 0.25rem;
 		border-radius: 0.25rem;
 		font-size: 0.75rem;
@@ -177,7 +179,7 @@
 	}
 
 	.leave-button {
-		background-color: #dc3545;
+		background-color: var(--sg-danger);
 		color: white;
 		border: none;
 		padding: 0.5rem 1rem;
@@ -189,6 +191,6 @@
 	}
 
 	.leave-button:hover {
-		background-color: #c82333;
+		background-color: var(--sg-danger-hover);
 	}
 </style>

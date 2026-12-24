@@ -81,7 +81,7 @@
 	.studio-controls h3 {
 		font-size: 2.5rem;
 		margin-bottom: 0.5rem;
-		color: #ffffff;
+		color: var(--sg-text-strong);
 	}
 
 	.control-grid {
@@ -93,8 +93,8 @@
 	}
 
 	.control-item {
-		background: rgba(33, 53, 71, 0.8);
-		border: 1px solid rgba(100, 150, 200, 0.3);
+		background: var(--sg-surface);
+		border: 1px solid var(--sg-border);
 		border-radius: 12px;
 		padding: 2rem;
 		transition: all 0.3s ease;
@@ -105,8 +105,8 @@
 	}
 
 	.control-item:hover {
-		border-color: #6b9ec4;
-		background: rgba(33, 53, 71, 0.95);
+		border-color: var(--sg-border-strong);
+		background: var(--sg-surface-hover);
 		transform: translateY(-2px);
 	}
 
@@ -119,20 +119,20 @@
 	.control-item h4 {
 		font-size: 1.4rem;
 		margin-bottom: 0.5rem;
-		color: #e0e0e0;
+		color: var(--sg-text);
 	}
 
 	.control-item p {
 		font-size: 0.9rem;
-		color: #a0a0a0;
+		color: var(--sg-text-muted);
 		margin-bottom: 1.5rem;
 		line-height: 1.4;
 		flex-grow: 1;
 	}
 
 	.control-btn {
-		background: #239fc4;
-		color: #ffffff;
+		background: var(--sg-accent);
+		color: var(--sg-text-strong);
 		border: none;
 		padding: 0.75rem 1.5rem;
 		border-radius: 6px;
@@ -145,12 +145,12 @@
 	}
 
 	.control-btn:hover:not(:disabled) {
-		background: #1a7a9a;
+		background: var(--sg-accent-hover);
 		transform: translateY(-1px);
 	}
 
 	.control-btn:disabled {
-		background: #555555;
+		background: var(--sg-text-muted);
 		cursor: not-allowed;
 		opacity: 0.6;
 	}

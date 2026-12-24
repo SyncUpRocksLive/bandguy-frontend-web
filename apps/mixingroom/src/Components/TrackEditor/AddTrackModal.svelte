@@ -199,7 +199,7 @@ Model dialog used to add new tracks to a song
 		left: 0;
 		right: 0;
 		bottom: 0;
-		background-color: rgba(0, 0, 0, 0.5);
+		background-color: var(--ed-overlay);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -207,7 +207,7 @@ Model dialog used to add new tracks to a song
 	}
 
 	.modal-dialog {
-		background-color: white;
+		background-color: var(--ed-bg);
 		border-radius: 8px;
 		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 		max-width: 600px;
@@ -223,7 +223,7 @@ Model dialog used to add new tracks to a song
 		align-items: center;
 		justify-content: space-between;
 		padding: 20px;
-		border-bottom: 1px solid #eee;
+		border-bottom: 1px solid var(--ed-border-subtle);
 		flex-shrink: 0;
 	}
 
@@ -244,12 +244,12 @@ Model dialog used to add new tracks to a song
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		color: #999;
+		color: var(--ed-text-faint);
 		transition: color 0.2s;
 	}
 
 	.btn-close:hover {
-		color: #333;
+		color: var(--ed-text);
 	}
 
 	.modal-content {
@@ -270,34 +270,34 @@ Model dialog used to add new tracks to a song
 	.form-group label {
 		font-size: 14px;
 		font-weight: 600;
-		color: #333;
+		color: var(--ed-text);
 	}
 
 	.required {
-		color: #e74c3c;
+		color: var(--ed-danger);
 	}
 
 	input[type='text'] {
 		padding: 8px 12px;
-		border: 1px solid #ddd;
+		border: 1px solid var(--ed-border);
 		border-radius: 4px;
 		font-size: 14px;
 	}
 
 	input[type='text']:focus {
 		outline: none;
-		border-color: #0066cc;
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+		border-color: var(--ed-accent);
+		box-shadow: 0 0 0 3px var(--ed-accent-soft);
 	}
 
 	input[type='text'].error {
-		border-color: #e74c3c;
-		background-color: #fff5f5;
+		border-color: var(--ed-danger);
+		background-color: var(--ed-danger-bg);
 	}
 
 	.error-message {
 		font-size: 12px;
-		color: #e74c3c;
+		color: var(--ed-danger);
 	}
 
 	.type-selector {
@@ -313,28 +313,28 @@ Model dialog used to add new tracks to a song
 		flex-direction: column;
 		gap: 8px;
 		padding: 12px;
-		border: 2px solid #eee;
+		border: 2px solid var(--ed-border-subtle);
 		border-radius: 6px;
 		cursor: pointer;
 		transition: all 0.2s;
 	}
 
 	.type-option:hover {
-		border-color: #0066cc;
-		background-color: #f0f7ff;
+		border-color: var(--ed-accent);
+		background-color: var(--ed-accent-softer);
 	}
 
 	.type-option.disabled,
 	.type-option.disabled:hover {
-		border-color: #eee;
-		background-color: #f7f7f7;
+		border-color: var(--ed-border-subtle);
+		background-color: var(--ed-bg-sunken);
 		cursor: not-allowed;
 		opacity: 0.6;
 	}
 
 	.type-option.selected {
-		border-color: #0066cc;
-		background-color: #e8f4ff;
+		border-color: var(--ed-accent);
+		background-color: var(--ed-accent-soft);
 	}
 
 	.type-option input {
@@ -352,7 +352,7 @@ Model dialog used to add new tracks to a song
 	}
 
 	.option-disabled-note {
-		color: #a32222;
+		color: var(--ed-danger);
 		font-size: 10px;
 		text-align: center;
 	}
@@ -369,20 +369,20 @@ Model dialog used to add new tracks to a song
 		flex-direction: row;
 		gap: 12px;
 		padding: 12px;
-		border: 2px solid #eee;
+		border: 2px solid var(--ed-border-subtle);
 		border-radius: 6px;
 		cursor: pointer;
 		transition: all 0.2s;
 	}
 
 	.format-option:hover {
-		border-color: #0066cc;
-		background-color: #f0f7ff;
+		border-color: var(--ed-accent);
+		background-color: var(--ed-accent-softer);
 	}
 
 	.format-option.selected {
-		border-color: #0066cc;
-		background-color: #e8f4ff;
+		border-color: var(--ed-accent);
+		background-color: var(--ed-accent-soft);
 	}
 
 	.format-option input {
@@ -403,12 +403,12 @@ Model dialog used to add new tracks to a song
 
 	.option-description {
 		font-size: 12px;
-		color: #666;
+		color: var(--ed-text-muted);
 	}
 
 	.info-box {
-		background-color: #e8f4ff;
-		border: 1px solid #b3d9ff;
+		background-color: var(--ed-accent-soft);
+		border: 1px solid var(--ed-accent);
 		border-radius: 4px;
 		padding: 12px;
 	}
@@ -416,7 +416,7 @@ Model dialog used to add new tracks to a song
 	.info-box p {
 		margin: 0;
 		font-size: 13px;
-		color: #0052a3;
+		color: var(--ed-accent-hover);
 	}
 
 	.modal-footer {
@@ -424,9 +424,9 @@ Model dialog used to add new tracks to a song
 		justify-content: flex-end;
 		gap: 8px;
 		padding: 16px 20px;
-		border-top: 1px solid #eee;
+		border-top: 1px solid var(--ed-border-subtle);
 		flex-shrink: 0;
-		background-color: #fafafa;
+		background-color: var(--ed-bg-alt);
 	}
 
 	.btn {
@@ -440,20 +440,20 @@ Model dialog used to add new tracks to a song
 	}
 
 	.btn-primary {
-		background-color: #0066cc;
-		color: white;
+		background-color: var(--ed-accent);
+		color: var(--ed-on-color);
 	}
 
 	.btn-primary:hover {
-		background-color: #0052a3;
+		background-color: var(--ed-accent-hover);
 	}
 
 	.btn-secondary {
-		background-color: #f0f0f0;
-		color: #333;
+		background-color: var(--ed-bg-sunken);
+		color: var(--ed-text);
 	}
 
 	.btn-secondary:hover {
-		background-color: #e0e0e0;
+		background-color: var(--ed-border);
 	}
 </style>

@@ -197,9 +197,9 @@
 	.tag {
 		display: inline-block;
 		padding: 0.25rem 0.5rem;
-		background-color: #e0e0e0;
+		background-color: var(--ed-border);
 		border-radius: 12px;
 		font-size: 0.75rem;
-		color: #333;
+		color: var(--ed-text);
 	}
 </style>

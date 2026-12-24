@@ -133,7 +133,7 @@
 		justify-content: center;
 		height: 100%;
 		background: rgba(0, 0, 0, 0);
-		color: white;
+		color: var(--sg-text-strong);
 		text-align: center;
 		padding: 2rem;
 	}
@@ -248,20 +248,20 @@
 	}
 
 	.chord-text {
-		color: rgba(255, 255, 255, 0.7);
+		color: var(--sg-text-muted);
 	}
 
 	.chord-text.active {
-		color: #ff4d4f;
+		color: var(--sg-danger);
 	}
 
 	.word-text {
-		color: rgba(255, 255, 255, 0.72);
+		color: var(--sg-text);
 	}
 
 	/* The highlight is on or off - a segment is red for exactly its time slot. */
 	.word-text.active {
-		color: #ff4d4f;
+		color: var(--sg-danger);
 	}
 
 	/* Plain (Basic) lines have no segments, so they wrap normally. */

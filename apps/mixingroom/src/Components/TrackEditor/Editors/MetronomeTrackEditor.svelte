@@ -192,7 +192,7 @@
 		margin: 0;
 		font-size: 14px;
 		font-weight: 600;
-		color: #333;
+		color: var(--ed-text);
 		text-transform: uppercase;
 		letter-spacing: 0.5px;
 	}
@@ -201,7 +201,7 @@
 		margin: 0;
 		font-size: 12px;
 		font-weight: 500;
-		color: #666;
+		color: var(--ed-text-muted);
 		text-transform: uppercase;
 	}
 
@@ -214,14 +214,14 @@
 	.form-group label {
 		font-size: 13px;
 		font-weight: 500;
-		color: #333;
+		color: var(--ed-text);
 	}
 
 	.help-text {
 		display: inline;
 		font-size: 12px;
 		font-weight: normal;
-		color: #999;
+		color: var(--ed-text-faint);
 		margin-left: 8px;
 	}
 
@@ -234,7 +234,7 @@
 	#bpm-input {
 		width: 100px;
 		padding: 8px 12px;
-		border: 1px solid #ddd;
+		border: 1px solid var(--ed-border);
 		border-radius: 4px;
 		font-size: 14px;
 		text-align: center;
@@ -242,15 +242,15 @@
 
 	#bpm-input:focus {
 		outline: none;
-		border-color: #0066cc;
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+		border-color: var(--ed-accent);
+		box-shadow: 0 0 0 3px var(--ed-accent-soft);
 	}
 
 	.btn-tap {
 		padding: 8px 16px;
-		background-color: #fff;
-		color: #333;
-		border: 2px solid #ddd;
+		background-color: var(--ed-bg);
+		color: var(--ed-text);
+		border: 2px solid var(--ed-border);
 		border-radius: 4px;
 		cursor: pointer;
 		font-size: 13px;
@@ -259,14 +259,14 @@
 	}
 
 	.btn-tap:hover {
-		border-color: #0066cc;
-		color: #0066cc;
+		border-color: var(--ed-accent);
+		color: var(--ed-accent);
 	}
 
 	.btn-tap.tapping {
-		background-color: #0066cc;
-		color: white;
-		border-color: #0066cc;
+		background-color: var(--ed-accent);
+		color: var(--ed-on-color);
+		border-color: var(--ed-accent);
 		animation: pulse 0.5s;
 	}
 
@@ -285,23 +285,23 @@
 	#time-sig-select,
 	#accent-input {
 		padding: 8px 12px;
-		border: 1px solid #ddd;
+		border: 1px solid var(--ed-border);
 		border-radius: 4px;
 		font-size: 14px;
-		background-color: #fff;
+		background-color: var(--ed-bg);
 	}
 
 	#time-sig-select:focus,
 	#accent-input:focus {
 		outline: none;
-		border-color: #0066cc;
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+		border-color: var(--ed-accent);
+		box-shadow: 0 0 0 3px var(--ed-accent-soft);
 	}
 
 	.preview-section {
 		margin-top: 12px;
 		padding-top: 12px;
-		border-top: 1px solid #eee;
+		border-top: 1px solid var(--ed-border-subtle);
 	}
 
 	.accent-preview {
@@ -316,18 +316,18 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		border: 2px solid #ddd;
+		border: 2px solid var(--ed-border);
 		border-radius: 4px;
 		font-size: 20px;
-		color: #999;
-		background-color: #f9f9f9;
+		color: var(--ed-text-faint);
+		background-color: var(--ed-bg-hover);
 		transition: all 0.2s;
 	}
 
 	.beat.accent {
-		background-color: #ffd700;
-		border-color: #ffb700;
-		color: #333;
+		background-color: var(--ed-warning);
+		border-color: var(--ed-warning-strong);
+		color: var(--ed-text);
 		font-weight: bold;
 	}
 
@@ -343,10 +343,10 @@
 	}
 
 	.preview-display code {
-		background-color: #f5f5f5;
+		background-color: var(--ed-bg-sunken);
 		padding: 2px 6px;
 		border-radius: 3px;
 		font-family: 'Courier New', monospace;
-		color: #666;
+		color: var(--ed-text-muted);
 	}
 </style>

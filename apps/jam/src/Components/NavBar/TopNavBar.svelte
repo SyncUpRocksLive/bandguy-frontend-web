@@ -12,6 +12,8 @@
 	import UserProfile from '@shared/ui/components/UserProfile.svelte';
 	import TopNavBadge from './TopNavBadge.svelte';
 	import FullscreenMode from './FullscreenMode.svelte';
+	import ThemeSwitcher from '@shared/ui/components/ThemeSwitcher.svelte';
+	import { themeStore } from '@/theme.svelte';
 
 	let connectionLabel = $derived.by(() => {
 		if ($peerStore.peerMode === PeerOperationMode.Host) {
@@ -84,6 +86,7 @@
 						<GuestModeStatus />
 					{/if}
 				{/if}
+				<ThemeSwitcher store={themeStore} />
 				<Configuration />
 				<FullscreenMode />
 		{/snippet}
@@ -111,17 +114,17 @@
 
 <style>
 	.connection-status {
-		color: #cbd5e1;
+		color: var(--sg-text);
 		font-size: 0.8rem;
 		white-space: nowrap;
 	}
 
 	.connection-status.online {
-		color: #86efac;
+		color: var(--sg-success);
 	}
 
 	.connection-status.offline {
-		color: #fca5a5;
+		color: var(--sg-danger);
 	}
 
 	.connection-overlay {
@@ -131,15 +134,15 @@
 		display: grid;
 		place-items: center;
 		padding: 1rem;
-		background: rgba(0, 0, 0, 0.72);
+		background: var(--sg-surface-sunken);
 	}
 
 	.connection-dialog {
 		width: min(100%, 28rem);
 		padding: 1.5rem;
-		border: 1px solid rgba(255, 255, 255, 0.18);
+		border: 1px solid var(--sg-border-subtle);
 		border-radius: 0.75rem;
-		background: #1e293b;
+		background: var(--sg-surface-solid);
 		color: white;
 		text-align: center;
 		box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.4);
@@ -152,11 +155,11 @@
 
 	.connection-step {
 		margin: 1rem 0 0;
-		color: #bfdbfe;
+		color: var(--sg-accent);
 	}
 
 	.connection-help {
-		color: #cbd5e1;
+		color: var(--sg-text);
 	}
 
 	.cancel-connection {
@@ -164,7 +167,7 @@
 		padding: 0.65rem 1.25rem;
 		border: 0;
 		border-radius: 0.4rem;
-		background: #dc2626;
+		background: var(--sg-danger);
 		color: white;
 		cursor: pointer;
 	}

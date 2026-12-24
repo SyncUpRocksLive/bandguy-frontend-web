@@ -213,9 +213,9 @@
 		flex: 1;
 		display: flex;
 		flex-direction: column;
-		background-color: rgba(0, 255, 255, 0.132);
+		background-color: transparent;
 		padding: 0;
-		color: white;
+		color: var(--sg-text-strong);
 		overflow: hidden !important;
 		overscroll-behavior: none;
 	}
@@ -228,16 +228,16 @@
 
 	.sidebar {
 		width: 220px;
-		background: rgba(0, 0, 0, 0.8);
+		background: var(--sg-surface-sunken);
 		display: flex;
 		flex-direction: column;
-		border-right: 1px solid rgba(255, 255, 255, 0.3);
+		border-right: 1px solid var(--sg-border-subtle);
 		overflow-y: hidden;
 	}
 
 	.controls {
 		padding: 5px;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+		border-bottom: 1px solid var(--sg-border-subtle);
 		display: flex;
 		gap: 5px;
 		justify-content: center;
@@ -245,8 +245,8 @@
 
 	.control-btn {
 		padding: 8px 15px;
-		background-color: #343a40;
-		color: white;
+		background-color: var(--sg-surface-raised);
+		color: var(--sg-text-strong);
 		border: none;
 		border-radius: 4px;
 		cursor: pointer;
@@ -254,7 +254,7 @@
 	}
 
 	.control-btn:hover {
-		background-color: #495057;
+		background-color: var(--sg-surface-hover);
 	}
 
 	.play-btn.pulse {
@@ -292,8 +292,8 @@
 	.song-btn {
 		width: 100%;
 		padding: 8px 10px;
-		background-color: #343a40;
-		color: white;
+		background-color: var(--sg-surface-raised);
+		color: var(--sg-text-strong);
 		border: none;
 		text-align: left;
 		cursor: pointer;
@@ -306,18 +306,18 @@
 	}
 
 	.song-btn:hover {
-		background-color: #495057;
+		background-color: var(--sg-surface-hover);
 		opacity: 1;
 	}
 
 	.song-btn.active {
-		background-color: rgba(100, 100, 200, 0.8);
-		opacity: 0.8;
+		background-color: var(--sg-accent);
+		opacity: 0.85;
 	}
 
 	.main-content {
 		flex: 1;
-		background: rgba(0, 0, 0, 0.8);
+		background: var(--sg-surface-sunken);
 		display: flex;
 		flex-direction: column;
 	}
@@ -327,7 +327,7 @@
 		align-items: center;
 		justify-content: center;
 		height: 100%;
-		color: white;
+		color: var(--sg-text-strong);
 		font-size: 1.2rem;
 	}
 </style>

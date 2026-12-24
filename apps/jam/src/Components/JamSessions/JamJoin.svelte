@@ -220,13 +220,13 @@
 		display: flex;
 		flex-direction: column;
 		height: 100%;
-		background: rgba(0, 0, 0, 0.9);
-		color: white;
+		background: var(--sg-surface-sunken);
+		color: var(--sg-text-strong);
 		overflow: hidden;
 	}
 
 	.band-header {
-		background: rgba(255, 255, 255, 0.7);
+		background: var(--sg-surface-hover);
 		padding: 0.5rem;
 		text-align: center;
 	}
@@ -235,7 +235,7 @@
 		font-weight: bold;
 		margin: 0;
 		padding: 0;
-		color: black;
+		color: var(--sg-text-strong);
 	}
 
 	.band-content {
@@ -249,13 +249,13 @@
 
 	.status-text {
 		text-align: center;
-		color: #aaa;
+		color: var(--sg-text-muted);
 		font-style: italic;
 	}
 
 	.error-text {
 		text-align: center;
-		color: #f00;
+		color: var(--sg-danger);
 	}
 
 	.channel-list {
@@ -292,8 +292,8 @@
 	.join-button {
 		width: 100%;
 		padding: 0.75rem;
-		background: #007bff;
-		color: white;
+		background: var(--sg-accent);
+		color: var(--sg-text-strong);
 		border: none;
 		border-radius: 0.25rem;
 		cursor: pointer;
@@ -302,44 +302,44 @@
 	}
 
 	.join-button:hover {
-		background: #0056b3;
+		background: var(--sg-accent-hover);
 	}
 
 	.join-button.selected {
-		background: #7bc126;
+		background: var(--sg-success);
 	}
 
 	.code-input-section {
 		display: flex;
 		gap: 0.5rem;
-		border-top: 1px solid rgba(255, 255, 255, 0.2);
+		border-top: 1px solid var(--sg-border-subtle);
 		padding-top: 1rem;
 	}
 
 	.code-input {
 		flex: 1;
 		padding: 0.5rem;
-		border: 1px solid rgba(255, 255, 255, 0.3);
+		border: 1px solid var(--sg-border-subtle);
 		border-radius: 0.25rem;
-		background: rgba(0, 0, 0, 0.5);
-		color: white;
+		background: var(--sg-surface-sunken);
+		color: var(--sg-text-strong);
 		font-size: 1rem;
 	}
 
 	.code-input::placeholder {
-		color: rgba(255, 255, 255, 0.5);
+		color: var(--sg-text-muted);
 	}
 
 	.code-input:focus {
 		outline: none;
-		border-color: #007bff;
-		background: rgba(0, 0, 0, 0.7);
+		border-color: var(--sg-accent);
+		background: var(--sg-bg-deep);
 	}
 
 	.code-submit {
 		padding: 0.5rem 1rem;
-		background: #28a745;
-		color: white;
+		background: var(--sg-success);
+		color: var(--sg-text-strong);
 		border: none;
 		border-radius: 0.25rem;
 		cursor: pointer;
@@ -348,7 +348,7 @@
 	}
 
 	.code-submit:hover {
-		background: #218838;
+		background: var(--sg-success-hover);
 	}
 
 	.toast {
@@ -357,8 +357,8 @@
 		left: 50%;
 		transform: translateX(-50%);
 
-		background: #333;
-		color: white;
+		background: var(--sg-surface-solid);
+		color: var(--sg-text-strong);
 
 		padding: .75rem 1.25rem;
 

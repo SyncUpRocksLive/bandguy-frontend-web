@@ -315,8 +315,8 @@
 	}
 
 	.form-heading {
-		background: rgba(33, 53, 71, 0.8);
-		border: 1px solid rgba(100, 150, 200, 0.3);
+		background: var(--sg-surface);
+		border: 1px solid var(--sg-border);
 		border-radius: 12px;
 		padding: 2rem;
 		transition: all 0.3s ease;
@@ -326,8 +326,8 @@
 	}
 
 	.form-heading:hover {
-		border-color: #6b9ec4;
-		background: rgba(33, 53, 71, 0.95);
+		border-color: var(--sg-border-strong);
+		background: var(--sg-surface-hover);
 	}
 
 	.header-content {
@@ -339,7 +339,7 @@
 	.form-heading h2 {
 		margin: 0;
 		font-size: 1.8rem;
-		color: #ffffff;
+		color: var(--sg-text-strong);
 	}
 
 	.header-buttons {
@@ -348,8 +348,8 @@
 	}
 
 	.control-btn {
-		background: #239fc4;
-		color: #ffffff;
+		background: var(--sg-accent);
+		color: var(--sg-text-strong);
 		border: none;
 		padding: 0.75rem 1.5rem;
 		border-radius: 6px;
@@ -362,26 +362,26 @@
 	}
 
 	.control-btn:is(:disabled) {
-		background: #155b71;
+		background: var(--sg-accent-active);
 		cursor: not-allowed;
 	}
 
 	.control-btn:hover:not(:disabled) {
-		background: #1a7a9a;
+		background: var(--sg-accent-hover);
 		transform: translateY(-1px);
 	}
 
 	.cancel-btn {
-		background: #6b7280;
+		background: var(--sg-text-muted);
 	}
 
 	.cancel-btn:hover {
-		background: #4b5563;
+		background: var(--sg-border-strong);
 	}
 
 	.hint {
 		font-size: 0.95rem;
-		color: #a0a0a0;
+		color: var(--sg-text-muted);
 		margin: 0;
 	}
 
@@ -393,8 +393,8 @@
 	}
 
 	.song-panel {
-		background: #fff;
-		border: 1px solid #d8d8d8;
+		background: var(--ed-bg);
+		border: 1px solid var(--ed-border);
 		border-radius: 12px;
 		padding: 1rem;
 		display: flex;
@@ -407,7 +407,7 @@
 		justify-content: space-between;
 		align-items: center;
 		gap: 0.75rem;
-		border-bottom: 1px solid #eee;
+		border-bottom: 1px solid var(--ed-border-subtle);
 		padding-bottom: 0.75rem;
 	}
 
@@ -423,7 +423,7 @@
 
 	.panel-count {
 		font-size: 0.9rem;
-		color: #555;
+		color: var(--ed-text-muted);
 	}
 
 	.song-list {
@@ -442,20 +442,20 @@
 		align-items: center;
 		gap: 0.75rem;
 		padding: 0.9rem 1rem;
-		background: #fafafa;
-		border: 1px solid #e4e4e4;
+		background: var(--ed-bg-alt);
+		border: 1px solid var(--ed-border-subtle);
 		border-radius: 10px;
 		transition: background 0.2s, border-color 0.2s;
 		position: relative;
 	}
 
 	.song-row:hover {
-		background: #f3f7ff;
+		background: var(--ed-bg-hover);
 	}
 
 	.song-row.drag-over {
-		border-color: #3b82f6;
-		background: rgba(59, 130, 246, 0.08);
+		border-color: var(--ed-accent);
+		background: var(--ed-accent-soft);
 	}
 
 	.song-row.drag-over.drag-above::before {
@@ -465,7 +465,7 @@
 		left: 0;
 		right: 0;
 		height: 2px;
-		background: #3b82f6;
+		background: var(--ed-accent);
 		border-radius: 1px;
 	}
 
@@ -476,7 +476,7 @@
 		left: 0;
 		right: 0;
 		height: 2px;
-		background: #3b82f6;
+		background: var(--ed-accent);
 		border-radius: 1px;
 	}
 
@@ -497,10 +497,10 @@
 		align-items: center;
 		justify-content: center;
 		font-size: 0.8rem;
-		color: #4d4d4d;
-		border: 1px solid #d8d8d8;
+		color: var(--ed-text-muted);
+		border: 1px solid var(--ed-border);
 		border-radius: 50%;
-		background: #fff;
+		background: var(--ed-bg);
 	}
 
 	.song-details {
@@ -511,34 +511,34 @@
 
 	.song-title {
 		font-weight: 600;
-		color: #1f2937;
+		color: var(--ed-heading);
 	}
 
 	.song-meta {
 		font-size: 0.85rem;
-		color: #71717a;
+		color: var(--ed-text-muted);
 	}
 
 	.empty-state,
 	.status-box {
 		padding: 1rem;
 		border-radius: 10px;
-		background: #f6f6f6;
-		color: #555;
+		background: var(--ed-bg-alt);
+		color: var(--ed-text-muted);
 	}
 
 	.status-box.error {
-		background: #fee2e2;
-		color: #991b1b;
+		background: var(--ed-danger-bg);
+		color: var(--ed-danger-strong);
 	}
 
 	.btn-small {
 		padding: 0.3rem 0.5rem;
 		font-size: 0.8rem;
-		border: 1px solid #c7d2fe;
+		border: 1px solid var(--ed-border);
 		border-radius: 6px;
-		background: #eff6ff;
-		color: #1d4ed8;
+		background: var(--ed-accent-soft);
+		color: var(--ed-accent);
 		cursor: pointer;
 		transition: background 0.2s, transform 0.2s;
 		min-width: 32px;
@@ -549,19 +549,19 @@
 	}
 
 	.btn-small:hover {
-		background: #dbeafe;
+		background: var(--ed-accent-soft);
 	}
 
 	.btn-add {
-		border-color: #4f46e5;
-		background: #eef2ff;
-		color: #4338ca;
+		border-color: var(--ed-accent);
+		background: var(--ed-accent-soft);
+		color: var(--ed-accent);
 	}
 
 	.btn-remove {
-		border-color: #fca5a5;
-		background: #fff1f2;
-		color: #b91c1c;
+		border-color: var(--ed-danger);
+		background: var(--ed-danger-bg);
+		color: var(--ed-danger-strong);
 	}
 
 	@media (max-width: 900px) {

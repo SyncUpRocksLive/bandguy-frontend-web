@@ -128,8 +128,8 @@
     position: relative;
     overflow: hidden;
     padding: 2rem;
-    border: 2px dashed #4a7c99;
-    background: rgba(33, 53, 71, 0.7);
+    border: 2px dashed var(--sg-border);
+    background: var(--sg-surface);
     cursor: pointer;
     border-radius: 8px;
     width: 100%;
@@ -141,24 +141,24 @@
     justify-content: center;
     align-items: center;
     text-align: center;
-    color: #e0e0e0;
+    color: var(--sg-text);
   }
 
   .upload-zone:hover {
-    border-color: #6b9ec4;
-    background: rgba(33, 53, 71, 0.9);
+    border-color: var(--sg-border-strong);
+    background: var(--sg-surface-hover);
   }
 
   .upload-zone.dragging {
-    border-color: #239fc4;
-    background: rgba(35, 159, 196, 0.15);
+    border-color: var(--sg-accent);
+    background: var(--sg-border-subtle);
     transform: scale(1.02);
   }
 
   .upload-zone.error {
-    border-color: #dc3545;
-    background: rgba(220, 53, 69, 0.1);
-    color: #ff6b6b;
+    border-color: var(--sg-danger);
+    background: var(--ed-danger-bg);
+    color: var(--sg-danger);
   }
 
   .progress-bar {
@@ -166,7 +166,7 @@
     top: 0;
     left: 0;
     height: 100%;
-    background-color: rgba(35, 159, 196, 0.3);
+    background-color: var(--sg-accent);
     transition: width 0.1s ease-out;
     z-index: 1;
   }
@@ -182,14 +182,14 @@
   .label {
     font-weight: 600;
     font-size: 1rem;
-    color: #e0e0e0;
+    color: var(--sg-text);
   }
 
   .retry-hint {
     font-size: 0.85rem;
     opacity: 0.7;
     margin-top: 4px;
-    color: #b0b0b0;
+    color: var(--sg-text-muted);
   }
 
   .upload-zone:disabled {

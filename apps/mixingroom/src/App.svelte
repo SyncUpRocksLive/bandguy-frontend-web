@@ -54,11 +54,11 @@
 		max-width: 32rem;
 		margin: 3rem auto;
 		padding: 2rem;
-		border: 1px solid rgba(100, 150, 200, 0.3);
+		border: 1px solid var(--sg-border);
 		border-radius: 12px;
-		background: rgba(33, 53, 71, 0.8);
-		box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-		color: #e0e0e0;
+		background: var(--sg-surface);
+		box-shadow: 0 18px 40px var(--sg-shadow);
+		color: var(--sg-text);
 		text-align: center;
 	}
 
@@ -68,21 +68,21 @@
 		font-size: 1.4rem;
 		line-height: 118%;
 		letter-spacing: -0.24px;
-		color: #ffffff;
+		color: var(--sg-text-strong);
 	}
 
 	.no-access p {
 		margin: 0.5rem 0;
 		font-size: 0.9rem;
 		line-height: 1.4;
-		color: #a0a0a0;
+		color: var(--sg-text-muted);
 	}
 
 	.no-access code {
 		padding: 2px 6px;
 		border-radius: 4px;
-		background: rgba(0, 0, 0, 0.35);
-		color: #e0e0e0;
+		background: var(--sg-surface-sunken);
+		color: var(--sg-text);
 		font-size: 0.85rem;
 	}
 
@@ -91,8 +91,8 @@
 		margin-top: 1.5rem;
 		padding: 0.6rem 1.5rem;
 		border-radius: 6px;
-		background: #239fc4;
-		color: #ffffff;
+		background: var(--sg-accent);
+		color: var(--sg-accent-contrast);
 		font-size: 1rem;
 		font-weight: 700;
 		text-decoration: none;
@@ -101,7 +101,7 @@
 
 	.no-access a:hover,
 	.no-access a:focus-visible {
-		background: #1a7a9a;
-		color: #ffffff;
+		background: var(--sg-accent-hover);
+		color: var(--sg-accent-contrast);
 	}
 </style>

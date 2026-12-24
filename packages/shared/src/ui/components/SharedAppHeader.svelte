@@ -104,9 +104,9 @@
 		align-items: center;
 		gap: 12px;
 		padding: 2px 8px;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-		background: rgba(40, 40, 40, 0.95);
-		color: #f0f0f0;
+		border-bottom: 1px solid var(--sg-border-subtle);
+		background: var(--sg-header-bg);
+		color: var(--sg-text-strong);
 	}
 
 	.menu-toggle {
@@ -127,13 +127,13 @@
 
 	.menu-toggle:hover,
 	.menu-toggle:focus-visible {
-		background: rgba(255, 255, 255, 0.1);
+		background: var(--sg-border-subtle);
 	}
 
 	.menu-toggle span {
 		width: 20px;
 		height: 2px;
-		background: #fff;
+		background: var(--sg-text-strong);
 		transition: transform 0.2s ease, opacity 0.2s ease;
 	}
 
@@ -183,7 +183,7 @@
 		width: 100%;
 		height: 100%;
 		border: 0;
-		background: rgba(0, 0, 0, 0.58);
+		background: var(--sg-surface-sunken);
 		cursor: default;
 	}
 
@@ -195,9 +195,9 @@
 		display: flex;
 		flex-direction: column;
 		overflow-y: auto;
-		border-right: 1px solid rgba(255, 255, 255, 0.12);
-		background: rgba(30, 41, 59, 0.98);
-		box-shadow: 12px 0 32px rgba(0, 0, 0, 0.35);
+		border-right: 1px solid var(--sg-border-subtle);
+		background: var(--sg-menu-bg);
+		box-shadow: 12px 0 32px var(--sg-shadow);
 	}
 
 	.menu-heading {
@@ -205,9 +205,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+		border-bottom: 1px solid var(--sg-border-subtle);
 		padding: 6px 16px;
-		color: #cbd5e1;
+		color: var(--sg-text-muted);
 		font-size: 0.8rem;
 		font-weight: 700;
 		letter-spacing: 0.12em;
@@ -218,7 +218,7 @@
 		height: 36px;
 		border: 0;
 		border-radius: 4px;
-		color: #f0f0f0;
+		color: var(--sg-text-strong);
 		background: transparent;
 		font-size: 1.6rem;
 		cursor: pointer;
@@ -226,30 +226,30 @@
 
 	.menu-close:hover,
 	.menu-close:focus-visible {
-		background: rgba(255, 255, 255, 0.1);
+		background: var(--sg-border-subtle);
 	}
 
 	.menu-profile {
 		min-height: 58px;
 		display: flex;
 		align-items: center;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+		border-bottom: 1px solid var(--sg-border-subtle);
 		padding: 8px 16px;
-		color: #f0f0f0;
+		color: var(--sg-text-strong);
 	}
 
 	.side-menu a {
 		display: block;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+		border-bottom: 1px solid var(--sg-border-subtle);
 		padding: 15px 20px;
-		color: #f0f0f0;
+		color: var(--sg-text);
 		text-decoration: none;
 	}
 
 	.side-menu a:hover,
 	.side-menu a:focus-visible {
-		background: rgba(100, 150, 200, 0.2);
-		color: #fff;
+		background: var(--sg-surface-hover);
+		color: var(--sg-text-strong);
 	}
 
 	@media (max-width: 480px) {

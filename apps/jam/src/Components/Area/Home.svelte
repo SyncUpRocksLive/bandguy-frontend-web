@@ -32,9 +32,9 @@
 	:global(body) {
 		margin: 0;
 		font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-		background: radial-gradient(circle at top left, rgba(52, 120, 246, 0.16), transparent 30%),
-			linear-gradient(180deg, #0d111b 0%, #121827 100%);
-		color: #f8fafc;
+		background: radial-gradient(circle at top left, var(--sg-border), transparent 30%),
+			linear-gradient(180deg, var(--sg-bg) 0%, var(--sg-bg-deep) 100%);
+		color: var(--sg-text-strong);
 	}
 
 	.home-container {
@@ -49,9 +49,9 @@
 		width: min(100%, 980px);
 		padding: clamp(2rem, 3vw, 3rem);
 		border-radius: 2rem;
-		background: rgba(15, 23, 42, 0.94);
-		box-shadow: 0 30px 80px rgba(15, 23, 42, 0.45);
-		border: 1px solid rgba(148, 163, 184, 0.16);
+		background: var(--sg-surface-solid);
+		box-shadow: 0 30px 80px var(--sg-shadow);
+		border: 1px solid var(--sg-border-subtle);
 		backdrop-filter: blur(14px);
 	}
 
@@ -67,7 +67,7 @@
 		letter-spacing: 0.18em;
 		text-transform: uppercase;
 		font-weight: 700;
-		color: #60a5fa;
+		color: var(--sg-accent-2);
 	}
 
 	h1 {
@@ -82,7 +82,7 @@
 		max-width: 620px;
 		font-size: 1rem;
 		line-height: 1.8;
-		color: #cbd5e1;
+		color: var(--sg-text-muted);
 	}
 
 	.button-grid {
@@ -103,13 +103,13 @@
 		color: white;
 		text-transform: uppercase;
 		letter-spacing: 0.02em;
-		box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+		box-shadow: 0 12px 30px var(--sg-shadow);
 	}
 
 	.home-button:hover {
 		transform: translateY(-2px);
 		filter: brightness(1.05);
-		box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+		box-shadow: 0 18px 40px var(--sg-shadow);
 	}
 
 	.home-button:active {
@@ -117,16 +117,16 @@
 	}
 
 	.primary {
-		background: linear-gradient(135deg, #3b82f6, #2563eb);
+		background: linear-gradient(135deg, var(--sg-accent), var(--sg-accent-hover));
 	}
 
 	.success {
-		background: linear-gradient(135deg, #22c55e, #16a34a);
+		background: linear-gradient(135deg, var(--sg-success), var(--sg-success-hover));
 	}
 
 	.warning {
-		background: linear-gradient(135deg, #facc15, #ea580c);
-		color: #111827;
+		background: linear-gradient(135deg, var(--sg-warning), var(--sg-accent-2));
+		color: var(--sg-text-strong);
 	}
 
 	@media (max-width: 840px) {

@@ -145,12 +145,12 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		background-color: rgba(0, 0, 0, 0.5);
+		background-color: var(--ed-overlay);
 		z-index: 1000;
 	}
 
 	.modal-dialog {
-		background-color: white;
+		background-color: var(--ed-bg);
 		border-radius: 8px;
 		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 		max-width: 500px;
@@ -171,7 +171,7 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 20px;
-		border-bottom: 1px solid #eee;
+		border-bottom: 1px solid var(--ed-border-subtle);
 		flex-shrink: 0;
 	}
 
@@ -192,12 +192,12 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		color: #999;
+		color: var(--ed-text-faint);
 		transition: color 0.2s;
 	}
 
 	.btn-close:hover {
-		color: #333;
+		color: var(--ed-text);
 	}
 
 	.modal-content {
@@ -218,34 +218,34 @@
 	.form-group label {
 		font-size: 14px;
 		font-weight: 600;
-		color: #333;
+		color: var(--ed-text);
 	}
 
 	.required {
-		color: #e74c3c;
+		color: var(--ed-danger);
 	}
 
 	input[type='text'] {
 		padding: 8px 12px;
-		border: 1px solid #ddd;
+		border: 1px solid var(--ed-border);
 		border-radius: 4px;
 		font-size: 14px;
 	}
 
 	input[type='text']:focus {
 		outline: none;
-		border-color: #0066cc;
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+		border-color: var(--ed-accent);
+		box-shadow: 0 0 0 3px var(--ed-accent-soft);
 	}
 
 	input[type='text'].error {
-		border-color: #e74c3c;
-		background-color: #fff5f5;
+		border-color: var(--ed-danger);
+		background-color: var(--ed-danger-bg);
 	}
 
 	.error-message {
 		font-size: 12px;
-		color: #e74c3c;
+		color: var(--ed-danger);
 	}
 
 	.modal-footer {
@@ -253,9 +253,9 @@
 		justify-content: flex-end;
 		gap: 8px;
 		padding: 16px 20px;
-		border-top: 1px solid #eee;
+		border-top: 1px solid var(--ed-border-subtle);
 		flex-shrink: 0;
-		background-color: #fafafa;
+		background-color: var(--ed-bg-alt);
 	}
 
 	.btn {
@@ -269,20 +269,20 @@
 	}
 
 	.btn-primary {
-		background-color: #0066cc;
-		color: white;
+		background-color: var(--ed-accent);
+		color: var(--ed-on-color);
 	}
 
 	.btn-primary:hover {
-		background-color: #0052a3;
+		background-color: var(--ed-accent-hover);
 	}
 
 	.btn-secondary {
-		background-color: #f0f0f0;
-		color: #333;
+		background-color: var(--ed-bg-sunken);
+		color: var(--ed-text);
 	}
 
 	.btn-secondary:hover {
-		background-color: #e0e0e0;
+		background-color: var(--ed-border);
 	}
 </style>

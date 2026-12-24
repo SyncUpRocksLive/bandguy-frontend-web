@@ -166,10 +166,10 @@
 	}
 
 	.error-message {
-		background-color: #fee;
-		color: #c33;
+		background-color: var(--ed-danger-bg);
+		color: var(--ed-danger-strong);
 		padding: 12px;
-		border-bottom: 1px solid #fcc;
+		border-bottom: 1px solid var(--ed-danger);
 	}
 
 	.editor-layout {
@@ -184,7 +184,7 @@
 		align-items: center;
 		justify-content: center;
 		flex: 1;
-		color: #999;
+		color: var(--ed-text-faint);
 		font-size: 16px;
 	}
 </style>

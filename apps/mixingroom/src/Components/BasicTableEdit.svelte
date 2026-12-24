@@ -323,17 +323,17 @@
 
 	.btn {
 		padding: 0.5rem 1rem;
-		border: 1px solid #ccc;
+		border: 1px solid var(--ed-border);
 		border-radius: 4px;
-		background-color: #f5f5f5;
+		background-color: var(--ed-bg-sunken);
 		cursor: pointer;
 		font-size: 0.9rem;
 		transition: background-color 0.2s, border-color 0.2s;
 	}
 
 	.btn:hover:not(:disabled) {
-		background-color: #e8e8e8;
-		border-color: #999;
+		background-color: var(--ed-bg-hover);
+		border-color: var(--ed-text-faint);
 	}
 
 	.btn:disabled {
@@ -342,60 +342,60 @@
 	}
 
 	.btn-create {
-		background-color: #28a745;
-		color: white;
-		border-color: #28a745;
+		background-color: var(--ed-success);
+		color: var(--ed-on-color);
+		border-color: var(--ed-success);
 	}
 
 	.btn-create:hover {
-		background-color: #218838;
-		border-color: #218838;
+		background-color: var(--ed-success-hover);
+		border-color: var(--ed-success-hover);
 	}
 
 	.btn-delete {
-		background-color: #dc3545;
-		color: white;
-		border-color: #dc3545;
+		background-color: var(--ed-danger-strong);
+		color: var(--ed-on-color);
+		border-color: var(--ed-danger-strong);
 	}
 
 	.btn-delete:hover:not(:disabled) {
-		background-color: #c82333;
-		border-color: #c82333;
+		background-color: var(--ed-danger);
+		border-color: var(--ed-danger);
 	}
 
 	.btn-danger {
-		background-color: #dc3545;
-		color: white;
-		border-color: #dc3545;
+		background-color: var(--ed-danger-strong);
+		color: var(--ed-on-color);
+		border-color: var(--ed-danger-strong);
 	}
 
 	.btn-danger:hover {
-		background-color: #c82333;
+		background-color: var(--ed-danger);
 	}
 
 	.btn-secondary {
-		background-color: #6c757d;
-		color: white;
-		border-color: #6c757d;
+		background-color: var(--ed-accent);
+		color: var(--ed-on-color);
+		border-color: var(--ed-accent);
 	}
 
 	.btn-secondary:hover {
-		background-color: #5a6268;
+		background-color: var(--ed-accent-hover);
 	}
 
 	.search-input {
 		width: 100%;
 		padding: 0.5rem 1rem;
-		border: 1px solid #cccccc;
+		border: 1px solid var(--ed-border);
 		border-radius: 6px;
 		font-size: 1rem;
-		background-color: rgba(237, 250, 255, 0.687);
+		background-color: var(--ed-input-bg);
 	}
 
 	.search-input:focus {
 		outline: none;
-		border-color: #007bff;
-		box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+		border-color: var(--ed-accent);
+		box-shadow: 0 0 0 3px var(--ed-accent-soft);
 	}
 
 	.table-content {
@@ -415,25 +415,25 @@
 	}
 
 	.table-row:hover .data-cell {
-		background-color: #f9f9f941;
+		background-color: var(--ed-bg-hover);
 	}
 
 	.table-row.selected .data-cell {
-		background-color: #033c649f;
-		border-color: #7491b0;
+		background-color: var(--ed-accent-soft);
+		border-color: var(--ed-accent);
 	}
 
 	.header-cell {
 		padding: 0.75rem;
 		font-weight: regular;
-		background-color: #4d020246;
-		border: 1px solid #452929;
+		background-color: var(--ed-bg-alt);
+		border: 1px solid var(--ed-border);
 		border-radius: 4px;
 	}
 
 	.data-cell {
 		padding: 0.75rem;
-		border: 1px solid #000000;
+		border: 1px solid var(--ed-border-subtle);
 		transition: background-color 0.2s;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -457,14 +457,14 @@
 	.edit-input {
 		width: 100%;
 		padding: 0.3rem 0.5rem;
-		border: 1px solid #007bff;
+		border: 1px solid var(--ed-accent);
 		border-radius: 3px;
 		font-size: 0.9rem;
 	}
 
 	.edit-input:focus {
 		outline: none;
-		box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.2);
+		box-shadow: 0 0 0 2px var(--ed-accent-soft);
 	}
 
 	.edit-actions {
@@ -475,46 +475,46 @@
 
 	.btn-small {
 		padding: 0.2rem 0.4rem;
-		border: 1px solid #ccc;
+		border: 1px solid var(--ed-border);
 		border-radius: 3px;
-		background-color: #f5f5f5;
+		background-color: var(--ed-bg-sunken);
 		cursor: pointer;
 		font-size: 0.85rem;
 		transition: background-color 0.2s;
 	}
 
 	.btn-small:hover {
-		background-color: #e8e8e8;
+		background-color: var(--ed-bg-hover);
 	}
 
 	.btn-save {
-		background-color: #28a745;
-		color: white;
-		border-color: #28a745;
+		background-color: var(--ed-success);
+		color: var(--ed-on-color);
+		border-color: var(--ed-success);
 	}
 
 	.btn-save:hover {
-		background-color: #218838;
+		background-color: var(--ed-success-hover);
 	}
 
 	.btn-cancel {
-		background-color: #dc3545;
-		color: white;
-		border-color: #dc3545;
+		background-color: var(--ed-danger-strong);
+		color: var(--ed-on-color);
+		border-color: var(--ed-danger-strong);
 	}
 
 	.btn-cancel:hover {
-		background-color: #c82333;
+		background-color: var(--ed-danger);
 	}
 
 	.btn-edit {
-		background-color: #007bff;
-		color: white;
-		border-color: #007bff;
+		background-color: var(--ed-accent);
+		color: var(--ed-on-color);
+		border-color: var(--ed-accent);
 	}
 
 	.btn-edit:hover {
-		background-color: #0056b3;
+		background-color: var(--ed-accent-hover);
 	}
 
 	.modal-overlay {
@@ -523,7 +523,7 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		background-color: rgba(0, 0, 0, 0.715);
+		background-color: var(--ed-overlay);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -531,7 +531,7 @@
 	}
 
 	.modal-dialog {
-		background-color: white;
+		background-color: var(--ed-bg);
 		border-radius: 8px;
 		padding: 2rem;
 		box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
@@ -544,12 +544,12 @@
 
 	.modal-dialog h4 {
 		margin: 0 0 1rem 0;
-		color: #333;
+		color: var(--ed-text);
 	}
 
 	.modal-dialog p {
 		margin: 0 0 1.5rem 0;
-		color: #666;
+		color: var(--ed-text-muted);
 	}
 
 	.modal-buttons {

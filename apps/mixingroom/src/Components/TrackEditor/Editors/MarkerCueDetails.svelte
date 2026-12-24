@@ -127,14 +127,14 @@
 
 	.marker-details h3 {
 		margin: 0;
-		color: #34445a;
+		color: var(--ed-text);
 		font-size: 15px;
 		font-weight: 600;
 	}
 
 	.empty-state {
 		margin: 0;
-		color: #536173;
+		color: var(--ed-text-muted);
 		font-size: 13px;
 	}
 
@@ -153,7 +153,7 @@
 	label {
 		display: grid;
 		gap: 3px;
-		color: #526174;
+		color: var(--ed-text-muted);
 		font-size: 12px;
 	}
 
@@ -162,7 +162,7 @@
 		width: 100%;
 		min-width: 0;
 		padding: 6px 8px;
-		border: 1px solid #cbd4df;
+		border: 1px solid var(--ed-border);
 		border-radius: 4px;
 		font: inherit;
 	}
@@ -171,25 +171,25 @@
 		width: 44px;
 		height: 32px;
 		padding: 2px;
-		border: 1px solid #cbd4df;
+		border: 1px solid var(--ed-border);
 		border-radius: 4px;
-		background: white;
+		background: var(--ed-bg);
 	}
 
 	button {
 		min-height: 30px;
 		padding: 5px 9px;
-		border: 1px solid #cbd4df;
+		border: 1px solid var(--ed-border);
 		border-radius: 4px;
-		background: white;
-		color: #263445;
+		background: var(--ed-bg);
+		color: var(--ed-text);
 		cursor: pointer;
 		font: inherit;
 	}
 
 	.error {
 		margin: 2px 0;
-		color: #a32222;
+		color: var(--ed-danger);
 		font-size: 12px;
 	}
 

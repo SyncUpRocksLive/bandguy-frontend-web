@@ -215,14 +215,14 @@
 	.config-button {
 		background: none;
 		border: none;
-		color: white;
+		color: var(--sg-text-strong);
 		cursor: pointer;
 		font-size: 1.5rem;
 		padding: 0.5rem;
 	}
 
 	.config-button:hover {
-		background-color: rgba(255, 255, 255, 0.1);
+		background-color: var(--sg-border-subtle);
 		border-radius: 0.25rem;
 	}
 
@@ -232,7 +232,7 @@
 		left: 0;
 		width: 100%;
 		height: 100%;
-		background-color: rgba(0, 0, 0, 0.5);
+		background-color: var(--ed-overlay);
 		display: flex;
 		justify-content: center;
 		align-items: center;
@@ -240,7 +240,8 @@
 	}
 
 	.modal-content {
-		background: white;
+		background: var(--ed-bg);
+		color: var(--ed-text);
 		border-radius: 0.5rem;
 		max-width: 600px;
 		width: 90%;
@@ -254,7 +255,7 @@
 		justify-content: space-between;
 		align-items: center;
 		padding: 1rem;
-		border-bottom: 1px solid #dee2e6;
+		border-bottom: 1px solid var(--ed-border-subtle);
 	}
 
 	.modal-header h5 {
@@ -264,6 +265,7 @@
 	.modal-header button {
 		background: none;
 		border: none;
+		color: inherit;
 		font-size: 1.5rem;
 		cursor: pointer;
 	}
@@ -274,7 +276,7 @@
 
 	.tabs {
 		display: flex;
-		border-bottom: 1px solid #dee2e6;
+		border-bottom: 1px solid var(--ed-border-subtle);
 		margin-bottom: 1rem;
 	}
 
@@ -287,12 +289,12 @@
 	}
 
 	.tabs button.active {
-		border-bottom-color: #007bff;
-		color: #007bff;
+		border-bottom-color: var(--ed-accent);
+		color: var(--ed-accent);
 	}
 
 	.tabs button:hover {
-		background-color: #f8f9fa;
+		background-color: var(--ed-bg-sunken);
 	}
 
 	.tab-content {
@@ -309,11 +311,11 @@
 	.settings-table td {
 		padding: 0.75rem;
 		text-align: left;
-		border-bottom: 1px solid #dee2e6;
+		border-bottom: 1px solid var(--ed-border-subtle);
 	}
 
 	.settings-table th {
-		background-color: #f8f9fa;
+		background-color: var(--ed-bg-sunken);
 		font-weight: 600;
 	}
 
@@ -337,7 +339,7 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		background-color: #ccc;
+		background-color: var(--ed-border);
 		transition: 0.4s;
 		border-radius: 34px;
 	}
@@ -349,13 +351,13 @@
 		width: 26px;
 		left: 4px;
 		bottom: 4px;
-		background-color: white;
+		background-color: var(--ed-bg);
 		transition: 0.4s;
 		border-radius: 50%;
 	}
 
 	.toggle input:checked + .toggle-slider {
-		background-color: #007bff;
+		background-color: var(--ed-accent);
 	}
 
 	.toggle input:checked + .toggle-slider:before {
@@ -369,7 +371,7 @@
 		transform: translate(-50%, -50%);
 		font-size: 0.75rem;
 		font-weight: bold;
-		color: white;
+		color: var(--ed-accent-contrast);
 		pointer-events: none;
 	}
 

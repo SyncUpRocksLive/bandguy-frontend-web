@@ -124,7 +124,7 @@ Based on track type, loads the specific editor into view
 		display: flex;
 		flex-direction: column;
 		flex: 1;
-		background-color: #fff;
+		background-color: var(--ed-bg);
 		overflow: hidden;
 	}
 
@@ -133,8 +133,8 @@ Based on track type, loads the specific editor into view
 		align-items: center;
 		justify-content: space-between;
 		padding: 16px;
-		border-bottom: 1px solid #ddd;
-		background-color: #fafafa;
+		border-bottom: 1px solid var(--ed-border);
+		background-color: var(--ed-bg-alt);
 		flex-shrink: 0;
 		gap: 16px;
 	}
@@ -151,11 +151,11 @@ Based on track type, loads the specific editor into view
 	}
 
 	.track-display strong {
-		color: #0066cc;
+		color: var(--ed-accent);
 	}
 
 	.track-display em {
-		color: #666;
+		color: var(--ed-text-muted);
 		font-style: normal;
 		font-weight: normal;
 	}
@@ -181,22 +181,22 @@ Based on track type, loads the specific editor into view
 	}
 
 	.btn-primary {
-		background-color: #0066cc;
-		color: white;
+		background-color: var(--ed-accent);
+		color: var(--ed-on-color);
 	}
 
 	.btn-primary:not(:disabled):hover {
-		background-color: #0052a3;
+		background-color: var(--ed-accent-hover);
 	}
 
 	.btn-secondary {
-		background-color: #f0f0f0;
-		color: #333;
-		border-color: #ddd;
+		background-color: var(--ed-bg-sunken);
+		color: var(--ed-text);
+		border-color: var(--ed-border);
 	}
 
 	.btn-secondary:not(:disabled):hover {
-		background-color: #e0e0e0;
+		background-color: var(--ed-border);
 	}
 
 	.editor-content {
@@ -210,7 +210,7 @@ Based on track type, loads the specific editor into view
 		align-items: center;
 		justify-content: center;
 		height: 100%;
-		color: #999;
+		color: var(--ed-text-faint);
 	}
 
 	.unsupported-format p {

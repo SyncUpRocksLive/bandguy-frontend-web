@@ -163,7 +163,7 @@
 <style>
   .jam-container {
     background: var(--bg);
-    color: #fff;
+    color: var(--sg-text-strong);
     font-family: 'Inter', sans-serif;
     height: 100vh;
     width: 100vw;
@@ -189,13 +189,13 @@
   svg { width: 100%; height: 100%; transform: rotate(-90deg); }
   circle { fill: none; stroke-linecap: round; }
   
-  .track { stroke: #1e293b; stroke-width: 1; }
+  .track { stroke: var(--sg-surface-raised); stroke-width: 1; }
   .progress-outer { stroke: var(--primary); stroke-width: 2; transition: stroke-dasharray 0.3s ease; }
   
-  .segments-base { stroke: #1e293b; stroke-width: 8; }
-  .segment-active { stroke: #fff; stroke-width: 10; transition: transform 0.1s ease-out; }
+  .segments-base { stroke: var(--sg-surface-raised); stroke-width: 8; }
+  .segment-active { stroke: var(--sg-text-strong); stroke-width: 10; transition: transform 0.1s ease-out; }
 
-  .center-orb { fill: #1e293b; transition: all 0.1s ease; }
+  .center-orb { fill: var(--sg-surface-raised); transition: all 0.1s ease; }
   .center-orb.pulse { fill: var(--primary); filter: drop-shadow(0 0 20px var(--primary)); }
 
   .sweep { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
@@ -216,15 +216,15 @@
     display: flex; gap: 2rem; align-items: center;
   }
 
-  .section-badge { background: #1e3a8a; padding: 0.5rem 1.5rem; border-radius: 99px; font-weight: bold; }
-  .next-cue { color: #94a3b8; font-weight: 500; letter-spacing: 0.05em; }
+  .section-badge { background: var(--sg-surface-raised); padding: 0.5rem 1.5rem; border-radius: 99px; font-weight: bold; }
+  .next-cue { color: var(--sg-text-muted); font-weight: 500; letter-spacing: 0.05em; }
 
   /* TABLET/PHONE ADAPTATIONS */
   .tablet-layout { display: flex; height: 100%; }
-  .side-strip { width: 80px; background: #0f172a; display: flex; flex-direction: column; align-items: center; padding: 1rem 0; }
+  .side-strip { width: 80px; background: var(--sg-surface-solid); display: flex; flex-direction: column; align-items: center; padding: 1rem 0; }
   .mini-beat { font-size: 3rem; font-weight: 900; color: var(--primary); }
 
   .phone-layout { display: grid; grid-template-rows: auto 1fr auto; height: 100%; padding: 1rem; }
   .compact-pulse { background: var(--primary); padding: 1rem; text-align: center; font-size: 2rem; font-weight: bold; }
-  .compact-pulse.active { background: #fff; color: var(--primary); }
+  .compact-pulse.active { background: var(--sg-accent-contrast); color: var(--primary); }
 </style>

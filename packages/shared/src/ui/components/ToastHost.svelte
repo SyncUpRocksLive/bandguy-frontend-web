@@ -45,29 +45,29 @@ Renders queued toasts from `@shared/ui/stores/Toasts.svelte`. Mount once per app
 		align-items: flex-start;
 		gap: 0.75rem;
 		padding: 0.85rem 1rem;
-		border: 1px solid rgba(255, 255, 255, 0.15);
+		border: 1px solid var(--sg-border-subtle);
 		border-left-width: 4px;
 		border-radius: 8px;
-		background: #211f1e;
-		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-		color: #f5f5f4;
+		background: var(--sg-surface-solid);
+		box-shadow: 0 10px 30px var(--sg-shadow);
+		color: var(--sg-text-strong);
 		pointer-events: auto;
 	}
 
 	.toast-error {
-		border-left-color: #ef4444;
+		border-left-color: var(--sg-danger);
 	}
 
 	.toast-warning {
-		border-left-color: #f59e0b;
+		border-left-color: var(--sg-warning);
 	}
 
 	.toast-info {
-		border-left-color: #60a5fa;
+		border-left-color: var(--sg-accent-2);
 	}
 
 	.toast-success {
-		border-left-color: #22c55e;
+		border-left-color: var(--sg-success);
 	}
 
 	.toast-body {
@@ -87,7 +87,7 @@ Renders queued toasts from `@shared/ui/stores/Toasts.svelte`. Mount once per app
 		margin: 0.35rem 0 0;
 		font-size: 0.8rem;
 		line-height: 1.35;
-		color: #d6d3d1;
+		color: var(--sg-text-muted);
 		overflow-wrap: anywhere;
 	}
 
@@ -95,7 +95,7 @@ Renders queued toasts from `@shared/ui/stores/Toasts.svelte`. Mount once per app
 		flex-shrink: 0;
 		background: transparent;
 		border: none;
-		color: #a8a29e;
+		color: var(--sg-text-muted);
 		font-size: 1.1rem;
 		line-height: 1;
 		cursor: pointer;
@@ -103,6 +103,6 @@ Renders queued toasts from `@shared/ui/stores/Toasts.svelte`. Mount once per app
 	}
 
 	.toast-close:hover {
-		color: #f5f5f4;
+		color: var(--sg-text-strong);
 	}
 </style>

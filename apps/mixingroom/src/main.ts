@@ -1,4 +1,6 @@
 import { mount } from 'svelte'
+import '@shared/ui/theme/tokens.css'
+import './theme.svelte'
 import './app.css'
 import App from './App.svelte'
 

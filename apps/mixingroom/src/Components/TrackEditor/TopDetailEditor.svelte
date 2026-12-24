@@ -428,8 +428,8 @@
 		gap: 6px;
 		flex: 0 0 auto;
 		padding: 7px 12px 9px;
-		border-bottom: 1px solid #d5dce5;
-		background: #f7faff;
+		border-bottom: 1px solid var(--ed-border);
+		background: var(--ed-bg-alt);
 	}
 
 	.controls {
@@ -445,10 +445,10 @@
 		justify-content: center;
 		min-height: 28px;
 		padding: 4px 9px;
-		border: 1px solid #cbd4df;
+		border: 1px solid var(--ed-border);
 		border-radius: 5px;
-		background: white;
-		color: #263445;
+		background: var(--ed-bg);
+		color: var(--ed-text);
 		cursor: pointer;
 		font: inherit;
 		font-size: 12px;
@@ -462,13 +462,13 @@
 	.play-button {
 		width: 30px;
 		padding: 0;
-		color: #005bb5;
+		color: var(--ed-accent);
 		font-size: 13px;
 	}
 
 	.time-display {
 		min-width: 84px;
-		color: #34445a;
+		color: var(--ed-text);
 		font-variant-numeric: tabular-nums;
 		font-size: 12px;
 	}
@@ -476,16 +476,16 @@
 	.add-button {
 		width: 30px;
 		padding: 0;
-		border-color: #0066cc;
-		background: #0066cc;
+		border-color: var(--ed-accent);
+		background: var(--ed-accent);
 		color: white;
 		font-size: 20px;
 		line-height: 1;
 	}
 
 	.save-button {
-		border-color: #0066cc;
-		background: #0066cc;
+		border-color: var(--ed-accent);
+		background: var(--ed-accent);
 		color: white;
 	}
 
@@ -505,9 +505,9 @@
 		position: absolute;
 		inset: 5px 0;
 		overflow: hidden;
-		border: 1px solid #c7d0dc;
+		border: 1px solid var(--ed-border);
 		border-radius: 5px;
-		background: #e5eaf0;
+		background: var(--ed-bg-sunken);
 	}
 
 	.segment {
@@ -570,7 +570,7 @@
 		top: 0;
 		bottom: 0;
 		width: 2px;
-		background: #111827;
+		background: var(--ed-heading);
 		transform: translateX(-1px);
 		pointer-events: none;
 	}
@@ -594,7 +594,7 @@
 		max-width: 160px;
 		padding: 3px 6px;
 		border-radius: 3px;
-		background: #263445;
+		background: var(--ed-text);
 		color: white;
 		font-size: 11px;
 		line-height: 1.3;
@@ -620,8 +620,8 @@
 		appearance: none;
 		border: 2px solid white;
 		border-radius: 50%;
-		background: #111827;
-		box-shadow: 0 0 0 1px #111827;
+		background: var(--ed-heading);
+		box-shadow: 0 0 0 1px var(--ed-heading);
 	}
 
 	.seek-slider::-moz-range-thumb {
@@ -629,8 +629,8 @@
 		height: 10px;
 		border: 2px solid white;
 		border-radius: 50%;
-		background: #111827;
-		box-shadow: 0 0 0 1px #111827;
+		background: var(--ed-heading);
+		box-shadow: 0 0 0 1px var(--ed-heading);
 	}
 
 	.timeline.disabled {
@@ -639,7 +639,7 @@
 
 	.error {
 		margin: 2px 0;
-		color: #a32222;
+		color: var(--ed-danger);
 		font-size: 12px;
 	}
 

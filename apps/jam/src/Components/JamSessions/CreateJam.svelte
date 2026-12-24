@@ -328,13 +328,13 @@
 	display: flex;
 	flex-direction: column;
 	height: 100%;
-	background: rgba(0,0,0,.9);
-	color: white;
+	background: var(--sg-surface-sunken);
+	color: var(--sg-text-strong);
 	overflow: hidden;
 }
 
 .band-header {
-	background: rgba(255,255,255,.7);
+	background: var(--sg-surface-hover);
 	padding: .6rem;
 	text-align: center;
 }
@@ -342,7 +342,7 @@
 .band-title {
 	margin: 0;
 	font-weight: bold;
-	color: black;
+	color: var(--sg-text-strong);
 }
 
 .band-content {
@@ -365,8 +365,8 @@
 
 	padding: 1rem;
 
-	background: rgba(255,255,255,.05);
-	border: 1px solid rgba(255,255,255,.08);
+	background: var(--sg-surface);
+	border: 1px solid var(--sg-border-subtle);
 	border-radius: .5rem;
 }
 
@@ -379,37 +379,37 @@
 label {
 	font-size: .9rem;
 	font-weight: 600;
-	color: rgba(255,255,255,.9);
+	color: var(--sg-text);
 }
 
 .code-input {
 	padding: .65rem;
 	font-size: 1rem;
 
-	background: rgba(0,0,0,.45);
-	color: white;
+	background: var(--sg-surface-sunken);
+	color: var(--sg-text-strong);
 
-	border: 1px solid rgba(255,255,255,.25);
+	border: 1px solid var(--sg-border-subtle);
 	border-radius: .35rem;
 }
 
 .code-input::placeholder {
-	color: rgba(255,255,255,.45);
+	color: var(--sg-text-muted);
 }
 
 .code-input:focus {
 	outline: none;
-	border-color: #3ea6ff;
+	border-color: var(--sg-accent);
 }
 
 .validation-error {
 	padding: .75rem;
 
-	background: rgba(255,80,80,.15);
-	border: 1px solid rgba(255,80,80,.4);
+	background: var(--ed-danger-bg);
+	border: 1px solid var(--sg-danger);
 	border-radius: .35rem;
 
-	color: #ffb3b3;
+	color: var(--sg-danger);
 }
 
 .code-submit {
@@ -422,14 +422,14 @@ label {
 	border: none;
 	border-radius: .35rem;
 
-	background: #28a745;
-	color: white;
+	background: var(--sg-success);
+	color: var(--sg-text-strong);
 
 	cursor: pointer;
 }
 
 .code-submit:hover:not(:disabled) {
-	background: #218838;
+	background: var(--sg-success-hover);
 }
 
 .code-submit:disabled {
@@ -450,7 +450,7 @@ label {
 	overflow-y: auto;
 
 	padding-top: .75rem;
-	border-top: 1px solid rgba(255,255,255,.15);
+	border-top: 1px solid var(--sg-border-subtle);
 }
 
 .channel-card {
@@ -461,8 +461,8 @@ label {
 
 	padding: .85rem;
 
-	background: rgba(255,255,255,.08);
-	border: 1px solid rgba(255,255,255,.08);
+	background: var(--sg-surface);
+	border: 1px solid var(--sg-border-subtle);
 	border-radius: .5rem;
 }
 
@@ -473,7 +473,7 @@ label {
 
 .channel-code {
 	font-size: .9rem;
-	color: rgba(255,255,255,.7);
+	color: var(--sg-text-muted);
 }
 
 .channel-actions {
@@ -487,30 +487,30 @@ label {
 	border: none;
 	border-radius: .35rem;
 	padding: .55rem .9rem;
-	color: white;
+	color: var(--sg-text-strong);
 	cursor: pointer;
 }
 
 .secondary {
-	background: #1976d2;
+	background: var(--sg-accent);
 }
 
 .secondary:hover {
-	background: #1565c0;
+	background: var(--sg-accent-hover);
 }
 
 .danger {
-	background: #c62828;
+	background: var(--sg-danger);
 }
 
 .danger:hover {
-	background: #b71c1c;
+	background: var(--sg-danger-hover);
 }
 
 .empty-state {
 	padding: 2rem;
 	text-align: center;
-	color: rgba(255,255,255,.55);
+	color: var(--sg-text-muted);
 	font-style: italic;
 }
 
@@ -521,8 +521,8 @@ label {
 	width: 1rem;
 	height: 1rem;
 
-	border: 2px solid rgba(255,255,255,.3);
-	border-top-color: white;
+	border: 2px solid var(--sg-border-subtle);
+	border-top-color: var(--sg-text-strong);
 	border-radius: 50%;
 
 	animation: spin .8s linear infinite;
@@ -534,8 +534,8 @@ label {
     left: 50%;
     transform: translateX(-50%);
 
-    background: #333;
-    color: white;
+    background: var(--sg-surface-solid);
+    color: var(--sg-text-strong);
 
     padding: .75rem 1.25rem;
 

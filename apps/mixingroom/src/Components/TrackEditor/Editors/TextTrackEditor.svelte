@@ -312,7 +312,7 @@
 		margin: 0;
 		font-size: 14px;
 		font-weight: 600;
-		color: #333;
+		color: var(--ed-text);
 		text-transform: uppercase;
 		letter-spacing: 0.5px;
 	}
@@ -328,28 +328,28 @@
 	.form-group label {
 		font-size: 13px;
 		font-weight: 500;
-		color: #333;
+		color: var(--ed-text);
 	}
 
 	.text-input {
 		flex: 1;
 		min-height: 300px;
 		padding: 12px;
-		border: 1px solid #ddd;
+		border: 1px solid var(--ed-border);
 		border-radius: 4px;
 		font-family: 'Courier New', 'Monaco', monospace;
 		font-size: 13px;
 		line-height: 1.5;
-		background-color: #fafafa;
-		color: #333;
+		background-color: var(--ed-bg-alt);
+		color: var(--ed-text);
 		resize: vertical;
 	}
 
 	.text-input:focus {
 		outline: none;
-		border-color: #0066cc;
-		background-color: #fff;
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+		border-color: var(--ed-accent);
+		background-color: var(--ed-bg);
+		box-shadow: 0 0 0 3px var(--ed-accent-soft);
 	}
 
 	.editor-options {
@@ -377,14 +377,14 @@
 		justify-content: center;
 		gap: 16px;
 		padding: 40px 20px;
-		color: #666;
+		color: var(--ed-text-muted);
 	}
 
 	.spinner {
 		width: 40px;
 		height: 40px;
-		border: 3px solid #e0e0e0;
-		border-top-color: #0066cc;
+		border: 3px solid var(--ed-border);
+		border-top-color: var(--ed-accent);
 		border-radius: 50%;
 		animation: spin 0.8s linear infinite;
 	}
@@ -400,23 +400,23 @@
 		flex-direction: column;
 		gap: 16px;
 		padding: 20px;
-		background-color: #fff3cd;
-		border: 1px solid #ffc107;
+		background-color: var(--ed-warning-bg);
+		border: 1px solid var(--ed-warning);
 		border-radius: 4px;
 	}
 
 	.error-message {
 		margin: 0;
-		color: #856404;
+		color: var(--ed-warning-strong);
 		font-size: 14px;
 	}
 
 	.retry-btn {
 		align-self: flex-start;
 		padding: 8px 16px;
-		background-color: #ffc107;
-		color: #333;
-		border: 1px solid #ffb300;
+		background-color: var(--ed-warning);
+		color: var(--ed-text);
+		border: 1px solid var(--ed-warning-strong);
 		border-radius: 4px;
 		font-size: 14px;
 		font-weight: 500;
@@ -425,7 +425,7 @@
 	}
 
 	.retry-btn:hover {
-		background-color: #ffb300;
+		background-color: var(--ed-warning-strong);
 	}
 
 	.metadata-display {
@@ -440,10 +440,10 @@
 	}
 
 	.metadata-display code {
-		background-color: #f5f5f5;
+		background-color: var(--ed-bg-sunken);
 		padding: 2px 6px;
 		border-radius: 3px;
 		font-family: 'Courier New', monospace;
-		color: #666;
+		color: var(--ed-text-muted);
 	}
 </style>

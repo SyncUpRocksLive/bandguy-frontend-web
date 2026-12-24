@@ -51,8 +51,8 @@
 		display: flex;
 		flex-direction: column;
 		width: 20%;
-		background-color: #f5f5f5;
-		border-right: 1px solid #ddd;
+		background-color: var(--ed-bg-sunken);
+		border-right: 1px solid var(--ed-border);
 		min-width: 250px;
 	}
 
@@ -61,8 +61,8 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 16px;
-		border-bottom: 1px solid #ddd;
-		background-color: #fff;
+		border-bottom: 1px solid var(--ed-border);
+		background-color: var(--ed-bg);
 	}
 
 	.stack-header h3 {
@@ -75,9 +75,9 @@
 		width: 32px;
 		height: 32px;
 		padding: 0;
-		border: 1px solid #0066cc;
-		background-color: #0066cc;
-		color: white;
+		border: 1px solid var(--ed-accent);
+		background-color: var(--ed-accent);
+		color: var(--ed-on-color);
 		border-radius: 4px;
 		cursor: pointer;
 		font-size: 18px;
@@ -89,7 +89,7 @@
 	}
 
 	.btn-add:hover {
-		background-color: #0052a3;
+		background-color: var(--ed-accent-hover);
 	}
 
 	.track-list {
@@ -106,7 +106,7 @@
 		align-items: center;
 		justify-content: center;
 		padding: 32px 16px;
-		color: #999;
+		color: var(--ed-text-faint);
 		text-align: center;
 	}
 
@@ -117,8 +117,8 @@
 
 	.btn-primary {
 		padding: 8px 16px;
-		background-color: #0066cc;
-		color: white;
+		background-color: var(--ed-accent);
+		color: var(--ed-on-color);
 		border: none;
 		border-radius: 4px;
 		cursor: pointer;
@@ -126,6 +126,6 @@
 	}
 
 	.btn-primary:hover {
-		background-color: #0052a3;
+		background-color: var(--ed-accent-hover);
 	}
 </style>

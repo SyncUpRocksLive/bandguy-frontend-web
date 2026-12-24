@@ -63,7 +63,7 @@
 		flex-direction: column;
 		height: 100%;
 		padding: 2px;
-		color: white;
+		color: var(--sg-text-strong);
 	}
 
 	.song-header {
@@ -77,7 +77,7 @@
 
 	.artist {
 		margin: 0;
-		color: rgba(255, 255, 255, 0.8);
+		color: var(--sg-text-muted);
 		font-style: italic;
 	}
 
@@ -95,8 +95,8 @@
 
 	.control-btn {
 		padding: 8px 16px;
-		background-color: #343a40;
-		color: white;
+		background-color: var(--sg-surface-raised);
+		color: var(--sg-text-strong);
 		border: none;
 		border-radius: 4px;
 		cursor: pointer;
@@ -104,7 +104,7 @@
 	}
 
 	.control-btn:hover:not(:disabled) {
-		background-color: #495057;
+		background-color: var(--sg-surface-hover);
 	}
 
 	.control-btn:disabled {
@@ -118,7 +118,7 @@
 		display: flex;
 		justify-content: center;
 		align-items: center;
-		background: rgba(0, 0, 0, 0.3);
+		background: var(--sg-surface-sunken);
 		border-radius: 8px;
 		min-height: 300px;
 	}
@@ -131,12 +131,12 @@
 
 	.no-video {
 		text-align: center;
-		color: rgba(255, 255, 255, 0.7);
+		color: var(--sg-text-muted);
 	}
 
 	.lyrics-container {
 		flex: 1;
-		background: rgba(0, 0, 0, 0.3);
+		background: var(--sg-surface-sunken);
 		border-radius: 8px;
 		padding: 2px;
 		overflow-y: auto;
@@ -154,6 +154,6 @@
 		justify-content: center;
 		align-items: center;
 		height: 100%;
-		color: rgba(255, 255, 255, 0.7);
+		color: var(--sg-text-muted);
 	}
 </style>
