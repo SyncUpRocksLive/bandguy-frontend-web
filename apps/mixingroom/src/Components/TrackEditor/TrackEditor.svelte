@@ -4,6 +4,7 @@
 	import AddTrackModal from './AddTrackModal.svelte';
 	import TopDetailEditor from './TopDetailEditor.svelte';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
+	import { isAudioTrack, type AudioUploadProgress } from '@shared/parsers/tracks/AudioTrack';
 	import { type MarkerCueTrack,
 		MARKER_CUE_TRACK_FORMAT,
 		type CueMarker
@@ -16,7 +17,11 @@
 		error?: string | null;
 		songDurationMilliseconds?: number;
 		ondelete?: (trackId: number) => void;
-		oncreatetrack?: (track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) => Promise<boolean> | boolean | void;
+		oncreatetrack?: (
+			track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
+			audioFile?: File,
+			onProgress?: AudioUploadProgress
+		) => Promise<boolean> | boolean | void;
 		onsavetrack?: (track: Track) => Promise<boolean>;
 	}
 
@@ -37,6 +42,8 @@
 	const primaryMarkerCueTrack = $derived(
 		tracks.find(track => track.format === MARKER_CUE_TRACK_FORMAT) as MarkerCueTrack
 	);
+	// Basic tier allows one audio track per song; the API enforces it, the dialog just stops offering a second.
+	const audioTrackExists = $derived(tracks.some(track => isAudioTrack(track)));
 
 	// If/when the primary cue changed, and it was selected, update the selectedTrack reference to the new primary cue track
 	$effect(() => {
@@ -87,20 +94,31 @@
 		showAddTrackModal = true;
 	}
 
-	async function handleCreateTrack(newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) {
+	async function handleCreateTrack(
+		newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
+		audioFile?: File,
+		onProgress?: AudioUploadProgress
+	) {
 		if (newTrack.format === MARKER_CUE_TRACK_FORMAT && primaryMarkerCueTrack) {
 			error = 'A Cue track already exists or is being created for this song.';
 			showAddTrackModal = false;
-			return;
+			return false;
 		}
 
 		console.log('TrackEditor::handleCreateTrack() Creating new track with data:', newTrack);
-		showAddTrackModal = false;
 
 		try {
-			await oncreatetrack?.(newTrack);
+			const created = await oncreatetrack?.(newTrack, audioFile, onProgress);
+			if (created === false) {
+				error = 'Unable to create track.';
+				return false;
+			}
+
+			showAddTrackModal = false;
+			return true;
 		} catch (createError) {
 			error = createError instanceof Error ? createError.message : 'Unable to create track.';
+			return false;
 		}
 	}
 </script>
@@ -151,6 +169,7 @@
 	{#if showAddTrackModal}
 		<AddTrackModal
 			cueTrackUnavailable={!!primaryMarkerCueTrack}
+			audioTrackUnavailable={audioTrackExists}
 			oncreate={handleCreateTrack}
 			oncancel={() => (showAddTrackModal = false)}
 		/>

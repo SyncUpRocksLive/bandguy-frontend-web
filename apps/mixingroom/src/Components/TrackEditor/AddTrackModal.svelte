@@ -11,26 +11,67 @@ Model dialog used to add new tracks to a song
 		createEmptyMarkerCueConfiguration,
 		MARKER_CUE_TRACK_FORMAT
 	} from '@shared/parsers/tracks/MarkerCueTrack';
+	import {
+		AUDIO_ACCEPT,
+		AUDIO_MAX_BYTES,
+		AUDIO_TRACK_FORMAT,
+		scanAudioFile,
+		type AudioUploadProgress
+	} from '@shared/parsers/tracks/AudioTrack';
 
 	interface Props {
-		oncreate?: (track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) => void;
+		oncreate?: (
+			track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
+			audioFile?: File,
+			onProgress?: AudioUploadProgress
+		) => Promise<boolean> | void;
 		oncancel?: () => void;
 		cueTrackUnavailable?: boolean;
+		audioTrackUnavailable?: boolean;
 	}
 
-	const { oncreate, oncancel, cueTrackUnavailable = false }: Props = $props();
+	const { oncreate, oncancel, cueTrackUnavailable = false, audioTrackUnavailable = false }: Props = $props();
 
-	let trackName = $state('Track');
-	let trackType = $state<TrackType>(TrackType.Guitar);
+	type TrackKind = 'lyrics' | 'audio' | 'cue';
+
+	let trackKind = $state<TrackKind>('lyrics');
+	let trackName = $state('Lyrics');
 	let trackFormat = $state('Lyric');
 	let errors = $state<Record<string, string>>({});
+	let audioFile = $state<File | null>(null);
+	let audioScan = $state<'idle' | 'scanning' | 'ok' | 'error'>('idle');
+	let audioMessage = $state('');
+	let busy = $state(false);
+	let progressLabel = $state('');
+	let progress = $state(0);
 
-	const typeOptions: { value: TrackType; label: string; icon: string }[] = [
-		{ value: TrackType.Guitar, label: 'Guitar', icon: '🎸' },
-		{ value: TrackType.Vocals, label: 'Vocals', icon: '🎤' },
-		{ value: TrackType.RhythmGuitar, label: 'Rhythm Guitar', icon: '🎸' },
-		{ value: TrackType.Global, label: 'All players', icon: '🎼' }
+	// The kind is the real choice; the type (scope) follows from it and is never picked directly.
+	const kindOptions: { value: TrackKind; label: string; icon: string; description: string }[] = [
+		{ value: 'lyrics', label: 'Lyrics', icon: '📝', description: 'Lyric file or plain text, shown to that player' },
+		{ value: 'audio', label: 'Audio', icon: '🔊', description: 'mp3, ogg or webm - the song clock everything syncs to' },
+		{ value: 'cue', label: 'Cue', icon: '🎼', description: 'Shared markers every player sees' }
 	];
+
+	const typeForKind: Record<TrackKind, TrackType> = {
+		lyrics: TrackType.Player,
+		audio: TrackType.Sync,
+		cue: TrackType.Global
+	};
+
+	const defaultNameForKind: Record<TrackKind, string> = {
+		lyrics: 'Lyrics',
+		audio: 'Audio',
+		cue: 'Cues'
+	};
+
+	function kindUnavailable(kind: TrackKind): string | null {
+		if (kind === 'cue' && cueTrackUnavailable)
+			return 'A Cue track already exists for this song';
+		if (kind === 'audio' && audioTrackUnavailable)
+			return 'This song already has its audio/clock track';
+
+		return null;
+	}
 
 	const regularFormatOptions = [
 		{ value: 'Lyric', label: 'Lyric File', description: 'Contains timing and chord information', help: 'https://en.wikipedia.org/wiki/LRC_(file_format)' },
@@ -39,9 +80,31 @@ Model dialog used to add new tracks to a song
 	const markerCueFormatOptions = [
 		{ value: MARKER_CUE_TRACK_FORMAT, label: 'Marker/Cue list', description: 'Shared song-time section markers and seek targets', help: '' }
 	];
+	const audioFormatOption = {
+		value: AUDIO_TRACK_FORMAT,
+		label: 'Audio File',
+		description: 'mp3, ogg or webm, up to 25 MB / 10 minutes. Converted to Opus on upload',
+		help: ''
+	};
 	const formatOptions = $derived(
-		trackType === TrackType.Global ? markerCueFormatOptions : regularFormatOptions
+		trackKind === 'cue'
+			? markerCueFormatOptions
+			: trackKind === 'audio'
+				? [audioFormatOption]
+				: regularFormatOptions
 	);
+
+	function selectKind(kind: TrackKind) {
+		if (kindUnavailable(kind)) return;
+
+		const previousDefault = defaultNameForKind[trackKind];
+		trackKind = kind;
+		trackFormat = formatOptions[0].value;
+
+		// Keep a name the user typed; replace a default name with the new kind's default.
+		if (!trackName.trim() || trackName === previousDefault)
+			trackName = defaultNameForKind[kind];
+	}
 
 	function validate(): boolean {
 		errors = {};
@@ -51,17 +114,23 @@ Model dialog used to add new tracks to a song
 		return Object.keys(errors).length === 0;
 	}
 
-	function handleCreate() {
+	async function handleCreate() {
 		if (!validate()) return;
 
-		if (cueTrackUnavailable && trackFormat === MARKER_CUE_TRACK_FORMAT) {
-			errors = { type: 'A Cue track already exists or is being created for this song.' };
+		const unavailable = kindUnavailable(trackKind);
+		if (unavailable) {
+			errors = { type: unavailable };
+			return;
+		}
+
+		if (trackFormat === AUDIO_TRACK_FORMAT && !audioFile) {
+			errors = { audio: 'Choose an audio file to upload.' };
 			return;
 		}
 
 		const newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'> = {
 			name: trackName.trim(),
-			type: trackType,
+			type: typeForKind[trackKind],
 			format: trackFormat,
 			versionNumber: undefined,
 			configuration: trackFormat === MARKER_CUE_TRACK_FORMAT
@@ -69,14 +138,64 @@ Model dialog used to add new tracks to a song
 				: undefined
 		};
 
-		oncreate?.(newTrack);
+		busy = true;
+		progressLabel = '';
+		progress = 0;
+		try {
+			const created = await oncreate?.(
+				newTrack,
+				trackFormat === AUDIO_TRACK_FORMAT ? audioFile ?? undefined : undefined,
+				(label, percent) => {
+					progressLabel = label;
+					progress = percent;
+				}
+			);
+			if (created === false && !errors.type)
+				errors = { audio: 'The audio track could not be saved.' };
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function handleAudioSelected(event: Event) {
+		const input = event.target as HTMLInputElement;
+		const file = input.files?.[0] ?? null;
+		audioFile = file;
+		audioScan = 'idle';
+		audioMessage = '';
+
+		if (!file) return;
+		if (file.size > AUDIO_MAX_BYTES) {
+			audioScan = 'error';
+			audioMessage = `Audio files are limited to ${AUDIO_MAX_BYTES / (1024 * 1024)} MB.`;
+			return;
+		}
+
+		audioScan = 'scanning';
+		progressLabel = 'Checking file';
+		progress = 0;
+
+		const result = await scanAudioFile(file, (percent) => (progress = percent));
+		if (!result.ok) {
+			audioScan = 'error';
+			audioMessage = result.error;
+			return;
+		}
+
+		audioScan = 'ok';
+		audioMessage = `Ready - ${Math.round(result.durationSeconds)}s`;
+		progressLabel = '';
+		progress = 0;
 	}
 
 	function handleCancel() {
-		trackName = '';
-		trackType = TrackType.Guitar;
+		trackName = 'Lyrics';
+		trackKind = 'lyrics';
 		trackFormat = 'Lyric';
 		errors = {};
+		audioFile = null;
+		audioScan = 'idle';
+		audioMessage = '';
 		oncancel?.();
 	}
 </script>
@@ -114,34 +233,30 @@ Model dialog used to add new tracks to a song
 				{/if}
 			</div>
 
-			<!-- Track Type -->
+			<!-- Kind: what this track is for. The stored type (player/sync/global) follows from it. -->
 			<div class="form-group">
-				<label>Track Type <span class="required">*</span></label>
+				<label>Track kind <span class="required">*</span></label>
 				<div class="type-selector">
-					{#each typeOptions as option}
+					{#each kindOptions as option}
+						{@const unavailable = kindUnavailable(option.value)}
 						<label
 							class="type-option"
-							class:selected={trackType === option.value}
-							class:disabled={cueTrackUnavailable && option.value === TrackType.Global}
-							title={cueTrackUnavailable && option.value === TrackType.Global
-								? 'A Cue track already exists or is being created for this song.'
-								: undefined}
+							class:selected={trackKind === option.value}
+							class:disabled={!!unavailable}
+							title={unavailable ?? option.description}
 						>
 							<input
 								type="radio"
-								name="track-type"
+								name="track-kind"
 								value={option.value}
-								checked={trackType === option.value}
-								disabled={cueTrackUnavailable && option.value === TrackType.Global}
-								onchange={() => {
-									trackType = option.value;
-									trackFormat = option.value === TrackType.Global ? MARKER_CUE_TRACK_FORMAT : 'Lyric';
-								}}
+								checked={trackKind === option.value}
+								disabled={!!unavailable}
+								onchange={() => selectKind(option.value)}
 							/>
 							<span class="icon">{option.icon}</span>
 							<span class="label">{option.label}</span>
-							{#if cueTrackUnavailable && option.value === TrackType.Global}
-								<span class="option-disabled-note">Cue track exists or is being created</span>
+							{#if unavailable}
+								<span class="option-disabled-note">{unavailable}</span>
 							{/if}
 						</label>
 					{/each}
@@ -176,6 +291,34 @@ Model dialog used to add new tracks to a song
 				</div>
 			</div>
 
+			{#if trackFormat === AUDIO_TRACK_FORMAT}
+				<div class="form-group">
+					<label for="track-audio">Audio File <span class="required">*</span></label>
+					<input
+						id="track-audio"
+						type="file"
+						accept={AUDIO_ACCEPT}
+						onchange={handleAudioSelected}
+						disabled={busy || audioScan === 'scanning'}
+					/>
+					{#if audioMessage}
+						<span class="audio-status" class:audio-error={audioScan === 'error'} role="status">
+							{audioMessage}
+						</span>
+					{/if}
+					{#if errors.audio}
+						<span class="error-message" role="alert">{errors.audio}</span>
+					{/if}
+				</div>
+			{/if}
+
+			{#if progressLabel}
+				<div class="upload-progress">
+					<span>{progressLabel} - {progress}%</span>
+					<progress max="100" value={progress}></progress>
+				</div>
+			{/if}
+
 			<!-- Info -->
 			<div class="info-box">
 				<p>
@@ -185,14 +328,40 @@ Model dialog used to add new tracks to a song
 			</div>
 
 			<div class="modal-footer">
-				<button class="btn btn-secondary" onclick={handleCancel}>Cancel</button>
-				<button class="btn btn-primary" onclick={handleCreate}>Create Track</button>
+				<button class="btn btn-secondary" onclick={handleCancel} disabled={busy}>Cancel</button>
+				<button
+					class="btn btn-primary"
+					onclick={handleCreate}
+					disabled={busy || audioScan === 'scanning'}
+				>Create Track</button>
 			</div>
 		</div>
 	</div>
 </div>
 
 <style>
+	.audio-status {
+		display: block;
+		margin-top: 0.35rem;
+		font-size: 0.85rem;
+		color: var(--text-muted, #888);
+	}
+
+	.audio-error {
+		color: var(--danger, #c0392b);
+	}
+
+	.upload-progress {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		font-size: 0.85rem;
+	}
+
+	.upload-progress progress {
+		width: 100%;
+	}
+
 	.modal-overlay {
 		position: fixed;
 		top: 0;

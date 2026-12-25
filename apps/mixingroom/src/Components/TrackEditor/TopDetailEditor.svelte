@@ -8,6 +8,7 @@
 		type CueMarker
 	 } from '@shared/parsers/tracks/MarkerCueTrack';
 	import { LogError, LogInfo, LogObject } from '@shared/services/Logger';
+	import { songPlayback } from '@/Stores/SongPlayback.svelte';
 
 	interface Props {
 		primaryCueTrack: MarkerCueTrack | undefined;
@@ -17,6 +18,8 @@
 		onsave?: (track: Track) => Promise<boolean>;
 	}
 
+	// The song is the timeline: an audio track may start late or end early (offsets), so it must not define the
+	// cue timeline's length. With no song duration the timeline stays disabled until one is set.
 	let {
 		primaryCueTrack,
 		durationMilliseconds,
@@ -37,8 +40,6 @@
 	let hoveredCueName = $state('');
 	let hoveredCuePosition = $state(0);
 	let draggingMarkerId = $state<string | null>(null);
-	let playheadMilliseconds = $state(0);
-	let isPlaying = $state(false);
 	let animationFrameId: number | undefined;
 	let previousFrameTime: number | undefined;
 
@@ -55,7 +56,8 @@
 	}
 
 	function stopPlayback() {
-		isPlaying = false;
+		songPlayback.audio?.pause();
+		songPlayback.setPlaying(false);
 		previousFrameTime = undefined;
 		if (animationFrameId !== undefined) {
 			cancelAnimationFrame(animationFrameId);
@@ -64,16 +66,15 @@
 	}
 
 	function advancePlayback(timestamp: number) {
-		if (!isPlaying) return;
+		if (!songPlayback.isPlaying) return;
 		if (previousFrameTime === undefined) previousFrameTime = timestamp;
 
-		playheadMilliseconds = Math.min(
-			durationMilliseconds,
-			playheadMilliseconds + timestamp - previousFrameTime
+		songPlayback.setPosition(
+			Math.min(durationMilliseconds, songPlayback.positionMs + timestamp - previousFrameTime)
 		);
 		previousFrameTime = timestamp;
 
-		if (playheadMilliseconds >= durationMilliseconds) {
+		if (songPlayback.positionMs >= durationMilliseconds) {
 			stopPlayback();
 			return;
 		}
@@ -81,24 +82,43 @@
 	}
 
 	function togglePlayback() {
-		if (isPlaying) {
+		// A registered audio element is the clock: play it instead of simulating.
+		const audio = songPlayback.audio;
+		if (audio) {
+			if (audio.paused) void audio.play();
+			else audio.pause();
+			return;
+		}
+
+		if (songPlayback.isPlaying) {
 			stopPlayback();
 			return;
 		}
 		if (durationMilliseconds <= 0) return;
-		if (playheadMilliseconds >= durationMilliseconds) playheadMilliseconds = 0;
-		isPlaying = true;
+		if (songPlayback.positionMs >= durationMilliseconds) songPlayback.setPosition(0);
+		songPlayback.setPlaying(true);
 		previousFrameTime = undefined;
 		animationFrameId = requestAnimationFrame(advancePlayback);
 	}
 
 	onDestroy(stopPlayback);
 
+	// An audio track takes over the clock: drop the simulated frame loop when one registers.
 	$effect(() => {
-		if (playheadMilliseconds > durationMilliseconds) {
-			playheadMilliseconds = Math.max(0, durationMilliseconds);
+		if (!songPlayback.audio) return;
+
+		previousFrameTime = undefined;
+		if (animationFrameId !== undefined) {
+			cancelAnimationFrame(animationFrameId);
+			animationFrameId = undefined;
 		}
-		if (durationMilliseconds <= 0 && isPlaying) stopPlayback();
+	});
+
+	$effect(() => {
+		if (songPlayback.positionMs > durationMilliseconds) {
+			songPlayback.setPosition(Math.max(0, durationMilliseconds));
+		}
+		if (durationMilliseconds <= 0 && songPlayback.isPlaying) stopPlayback();
 	});
 
 	const timelineSegments = $derived.by(() => {
@@ -141,6 +161,23 @@
 
 		return segments;
 	});
+
+	function seekTo(milliseconds: number) {
+		const clamped = Math.min(Math.max(0, milliseconds), Math.max(durationMilliseconds, 0));
+		songPlayback.setPosition(clamped);
+
+		const audio = songPlayback.audio;
+		if (audio && Number.isFinite(clamped)) audio.currentTime = clamped / 1000;
+	}
+
+	function formatPosition(timeMs: number): string {
+		const total = Math.max(0, timeMs);
+		const minutes = Math.floor(total / 60000);
+		const seconds = Math.floor((total % 60000) / 1000);
+		const centiseconds = Math.floor((total % 1000) / 10);
+
+		return `${minutes}:${String(seconds).padStart(2, '0')}.${String(centiseconds).padStart(2, '0')}`;
+	}
 
 	function formatTime(timeMs: number): string {
 		const totalSeconds = Math.floor(Math.max(0, timeMs) / 1000);
@@ -244,7 +281,7 @@
 		const nextId = `${markers.length + 1}`;
 		const marker: CueMarker = {
 			id: nextId,
-			timeMs: Math.round(playheadMilliseconds),
+			timeMs: Math.round(songPlayback.positionMs),
 			name: `Cue ${nextId}`,
 			color: getUniqueCueColor()
 		};
@@ -320,21 +357,21 @@
 			type="button"
 			class="play-button"
 			disabled={durationMilliseconds <= 0}
-			aria-label={isPlaying ? 'Pause cue preview' : 'Play cue preview'}
-			aria-pressed={isPlaying}
+			aria-label={songPlayback.isPlaying ? 'Pause playback' : 'Play'}
+			aria-pressed={songPlayback.isPlaying}
 			onclick={togglePlayback}
 		>
-			<span aria-hidden="true">{isPlaying ? 'Ⅱ' : '▶'}</span>
+			<span aria-hidden="true">{songPlayback.isPlaying ? 'Ⅱ' : '▶'}</span>
 		</button>
 		<output class="time-display" aria-live="off">
-			{formatTime(playheadMilliseconds)} / {formatTime(durationMilliseconds)}
+			{formatPosition(songPlayback.positionMs)} / {formatTime(durationMilliseconds)}
 		</output>
 		<button
 			type="button"
 			class="add-button"
 			disabled={isSaving || (!primaryCueTrack && !oncreate)}
-			aria-label={`Add cue at ${formatTime(playheadMilliseconds)}`}
-			title={`Add cue at ${formatTime(playheadMilliseconds)}`}
+			aria-label={`Add cue at ${formatPosition(songPlayback.positionMs)}`}
+			title={`Add cue at ${formatPosition(songPlayback.positionMs)}`}
 			onclick={addMarker}
 		>
 			<span aria-hidden="true">+</span>
@@ -403,7 +440,7 @@
 		{/if}
 		<span
 			class="playhead"
-			style={`left:${Math.min(100, playheadMilliseconds / Math.max(durationMilliseconds, 1) * 100)}%`}
+			style={`left:${Math.min(100, songPlayback.positionMs / Math.max(durationMilliseconds, 1) * 100)}%`}
 			aria-hidden="true"
 		></span>
 		<input
@@ -412,12 +449,10 @@
 			min="0"
 			max={Math.max(durationMilliseconds, 1)}
 			step="1"
-			value={playheadMilliseconds}
-			aria-label="Cue preview position"
+			value={songPlayback.positionMs}
+			aria-label="Song position"
 			disabled={durationMilliseconds <= 0}
-			oninput={(event) => {
-				playheadMilliseconds = event.currentTarget.valueAsNumber;
-			}}
+			oninput={(event) => seekTo(event.currentTarget.valueAsNumber)}
 		/>
 	</div>
 </section>

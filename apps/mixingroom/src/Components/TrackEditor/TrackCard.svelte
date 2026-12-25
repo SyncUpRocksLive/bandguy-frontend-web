@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
-	import { getTextBadge } from '@shared/display/DisplayHelpers';
+	import { isAudioTrack } from '@shared/parsers/tracks/AudioTrack';
+	import { MARKER_CUE_TRACK_FORMAT } from '@shared/parsers/tracks/MarkerCueTrack';
 
 	interface Props {
 		track: Track;
@@ -10,6 +11,14 @@
 	}
 
 	const { track, isSelected = false, onselect, ondelete }: Props = $props();
+
+	function trackIcon(track: Track): string {
+		if (isAudioTrack(track)) return '🔊';
+		if (track.format?.toLowerCase() === MARKER_CUE_TRACK_FORMAT.toLowerCase()) return '🎼';
+		if (track.format?.toLowerCase() === 'text') return '📄';
+
+		return '📝';
+	}
 
 	function formatBadgeClass(format: string): string {
 		return `format-badge format-${format.toLowerCase()}`;
@@ -23,7 +32,7 @@
 
 <div class="track-card" class:selected={isSelected} onclick={onselect}>
 	<div class="track-content">
-		<div class="track-icon">{getTextBadge(track.type)}</div>
+		<div class="track-icon">{trackIcon(track)}</div>
 		<div class="track-info">
 			<div class="track-name">{track.name}</div>
 			<div class="track-meta">

@@ -1,0 +1,156 @@
+<!--
+@component
+Editor for an audio track: plays the stored file and replaces it. Uploading is immediate, so this editor does
+not take part in the track-level save/revert flow.
+-->
+<script lang="ts">
+	import type { Track } from '@shared/services/syncuprocks/musician/Types';
+	import { uploadFilesetData } from '@shared/services/syncuprocks/musician/Api';
+	import AudioTrackPreview from '@/Components/TrackEditor/AudioTrackPreview.svelte';
+	import { AUDIO_ACCEPT, AUDIO_STORED_LABEL, scanAudioFile } from '@shared/parsers/tracks/AudioTrack';
+	import TrackMetadata from '@/Components/TrackEditor/TrackMetadata.svelte';
+	import { toast } from '@shared/ui/stores/Toasts.svelte';
+
+	interface Props {
+		track: Track;
+	}
+
+	// Uploads are immediate, so the bound track is mutated directly; there is no pending change to save.
+	let { track = $bindable() }: Props = $props();
+
+	let busy = $state(false);
+	let progress = $state(0);
+	let status = $state('');
+	let error = $state<string | null>(null);
+
+	async function handleFile(event: Event) {
+		const input = event.target as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = ''; // re-selecting the same file must still fire change
+		if (!file) return;
+
+		error = null;
+		busy = true;
+		status = 'Checking file';
+		progress = 0;
+
+		try {
+			const scan = await scanAudioFile(file, (percent) => (progress = percent));
+			if (!scan.ok) {
+				error = scan.error;
+				toast.error(`Could not use "${file.name}"`, scan.error);
+				return;
+			}
+
+			status = 'Uploading audio';
+			progress = 0;
+
+			const upload = await uploadFilesetData(track, file, {
+				fileName: file.name,
+				onProgress: (percent) => (progress = percent)
+			});
+
+			if (!upload.ok) {
+				error = upload.error.message;
+				toast.error(`Could not upload "${file.name}"`, upload.error.message);
+				return;
+			}
+
+			track.fileSetId = upload.value.filesetId;
+			track.versionNumber = upload.value.versionNumber;
+			track.fileSizeBytes = file.size;
+			track.fileUploadedAtMsUtc = Date.now();
+
+			status = `Uploaded - ${Math.round(scan.durationSeconds)}s`;
+			toast.success(`Audio saved for "${track.name}"`);
+		} finally {
+			busy = false;
+		}
+	}
+</script>
+
+<div class="audio-editor">
+	{#if track.fileSetId}
+		<AudioTrackPreview
+			filesetId={track.fileSetId}
+			fileVersion={track.versionNumber}
+			fileName={track.name}
+			fileSizeBytes={track.fileSizeBytes}
+		/>
+	{:else}
+		<p class="empty">No audio uploaded for this track yet.</p>
+	{/if}
+
+	{#if track.fileSetId}
+		<TrackMetadata {track} formatLabel={AUDIO_STORED_LABEL} />
+	{/if}
+
+	<div class="audio-upload">
+		<label class="btn btn-secondary" class:disabled={busy}>
+			{track.fileSetId ? 'Replace audio' : 'Upload audio'}
+			<input
+				type="file"
+				accept={AUDIO_ACCEPT}
+				onchange={handleFile}
+				disabled={busy}
+				hidden
+			/>
+		</label>
+		<span class="hint">mp3, ogg or webm, up to 25 MB / 10 minutes</span>
+	</div>
+
+	{#if busy && status}
+		<div class="upload-progress">
+			<span>{status} - {progress}%</span>
+			<progress max="100" value={progress}></progress>
+		</div>
+	{:else if status && !error}
+		<span class="status">{status}</span>
+	{/if}
+
+	{#if error}
+		<span class="error-message" role="alert">{error}</span>
+	{/if}
+</div>
+
+<style>
+	.audio-editor {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		padding: 0.5rem;
+	}
+
+	.empty,
+	.hint {
+		font-size: 0.85rem;
+		color: var(--text-muted, #888);
+	}
+
+	.audio-upload {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+	}
+
+	.audio-upload label.disabled {
+		opacity: 0.6;
+		pointer-events: none;
+	}
+
+	.upload-progress {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		font-size: 0.85rem;
+	}
+
+	.upload-progress progress {
+		width: 100%;
+	}
+
+	.status {
+		font-size: 0.85rem;
+		color: var(--text-muted, #888);
+	}
+</style>

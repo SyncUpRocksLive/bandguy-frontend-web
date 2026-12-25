@@ -3,6 +3,7 @@
 	import { getFilesetDataByVersion, uploadFilesetData } from '@shared/services/syncuprocks/musician/Api';
 	import { formatCodePoint, formatLyricCharacter, sanitizeLyrics, validateLyricLimits, validateLyrics } from '@shared/parsers/lyrics/LyricSanitizer';
 	import { toast } from '@shared/ui/stores/Toasts.svelte';
+	import TrackMetadata from '@/Components/TrackEditor/TrackMetadata.svelte';
 	import { untrack } from 'svelte';
 
 	interface Props {
@@ -17,6 +18,9 @@
 
 	let config = $derived(track.configuration ? JSON.parse(track.configuration) : {});
 	let textContent = $state('');
+	const displayFormat = $derived(
+		track.format ? track.format.charAt(0).toUpperCase() + track.format.slice(1) : '—'
+	);
 	let isLoading = $state(false);
 	let error = $state<string | null>(null);
 
@@ -257,34 +261,7 @@
 
 		<div class="editor-section">
 			<h4>Metadata</h4>
-			<div class="metadata-display">
-				<table>
-					<thead>
-						<tr>
-							<th>Property</th>
-							<th>Value</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr>
-							<td>Track ID</td>
-							<td>{track.id}</td>
-						</tr>
-						<tr>
-							<td>Fileset ID</td>
-							<td>{track.fileSetId}</td>
-						</tr>
-						<tr>
-							<td>Version Number</td>
-							<td>{track.versionNumber ?? 'latest'}</td>
-						</tr>
-						<tr>
-							<td>Created At Id</td>
-							<td>{new Date(track.createdAtMsUtc).toLocaleString()}</td>
-						</tr>
-					</tbody>
-				</table>
-			</div>
+			<TrackMetadata {track} formatLabel={displayFormat} />
 		</div>
 	{/if}
 </div>
@@ -426,24 +403,5 @@
 
 	.retry-btn:hover {
 		background-color: var(--ed-warning-strong);
-	}
-
-	.metadata-display {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-
-	.metadata-display p {
-		margin: 0;
-		font-size: 13px;
-	}
-
-	.metadata-display code {
-		background-color: var(--ed-bg-sunken);
-		padding: 2px 6px;
-		border-radius: 3px;
-		font-family: 'Courier New', monospace;
-		color: var(--ed-text-muted);
 	}
 </style>

@@ -2,7 +2,8 @@
 	import TrackEditor from '@/Components/TrackEditor/TrackEditor.svelte';
 	import SongItemEditor from './SongItemEditor.svelte';
 	import { msToHMS } from '@shared/display/DisplayHelpers';
-	import { getSongComplete, saveTrack, deleteTrack, createTrack, type SongSaveRequest, songSave } from '@shared/services/syncuprocks/musician/Api';
+	import { getSongComplete, saveTrack, deleteTrack, createTrack, uploadFilesetData, type SongSaveRequest, songSave } from '@shared/services/syncuprocks/musician/Api';
+	import type { AudioUploadProgress } from '@shared/parsers/tracks/AudioTrack';
 	import type { Song, Track } from '@shared/services/syncuprocks/musician/Types';
 	import { tick, untrack } from 'svelte';
 	import { router } from '@/Router.svelte';
@@ -151,7 +152,11 @@
 	}
 
 	// Handle creating a new track
-	async function handleCreateTrack(newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) : Promise<boolean> {
+	async function handleCreateTrack(
+		newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
+		audioFile?: File,
+		onProgress?: AudioUploadProgress
+	) : Promise<boolean> {
 		if (!song) return false;
 
 		if (!songId || song.id <= 0) {
@@ -199,6 +204,24 @@
 			console.log('SongEditor::handleCreateTrack() Track created successfully, combined new track:', finalNewTrack);
 
 			tracks = sortFilterTracks([...tracks, finalNewTrack]);
+
+			if (audioFile) {
+				onProgress?.('Uploading audio', 0);
+				const upload = await uploadFilesetData(finalNewTrack, audioFile, {
+					fileName: audioFile.name,
+					onProgress: (percent) => onProgress?.('Uploading audio', percent)
+				});
+
+				if (!upload.ok) {
+					error = upload.error.message;
+					return false;
+				}
+
+				finalNewTrack.fileSetId = upload.value.filesetId;
+				finalNewTrack.versionNumber = upload.value.versionNumber;
+				finalNewTrack.fileSizeBytes = audioFile.size;
+				tracks = sortFilterTracks([...tracks]);
+			}
 
 			updateRouteOnNewSong();
 			return true;

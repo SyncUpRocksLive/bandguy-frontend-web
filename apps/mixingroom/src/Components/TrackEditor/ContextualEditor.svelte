@@ -9,6 +9,8 @@ Based on track type, loads the specific editor into view
 	import MetronomeTrackEditor from './Editors/MetronomeTrackEditor.svelte';
 	import TextTrackEditor from './Editors/TextTrackEditor.svelte';
 	import MarkerCueDetails from './Editors/MarkerCueDetails.svelte';
+	import AudioTrackEditor from '@/Components/TrackEditor/Editors/AudioTrackEditor.svelte';
+	import { isAudioTrack } from '@shared/parsers/tracks/AudioTrack';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { type MarkerCueTrack,
 		isMarkerCueTrack,
@@ -72,7 +74,7 @@ Based on track type, loads the specific editor into view
 				<em>({track.type})</em></span
 			>
 		</div>
-		{#if !isMarkerCueTrack(track)}
+		{#if !isMarkerCueTrack(track) && !isAudioTrack(track)}
 			<div class="button-group">
 				<button
 					class="btn btn-secondary"
@@ -96,8 +98,8 @@ Based on track type, loads the specific editor into view
 
 	<!-- Content Area (Format-specific editor) -->
 	<div class="editor-content">
-		{#if track.format === 'audio'}
-			 <b>Unsupported format</b>
+		{#if isAudioTrack(track)}
+			<AudioTrackEditor bind:track />
 		{:else if isMarkerCueTrack(track)}
 			<MarkerCueDetails
 				cueTrack={track as MarkerCueTrack}

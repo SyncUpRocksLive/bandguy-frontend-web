@@ -331,7 +331,16 @@ export const getFilesetDataByVersion = async (filesetId: number, fileVersion?: n
 	return { ok: true, value: data };
 }
 
-export const uploadFilesetData = async (track: Track, fileData: Blob) : Promise<Result<{ filesetId: number; versionNumber?: number }>> => {
+export interface UploadProgressOptions {
+	fileName?: string;
+	onProgress?: (percent: number) => void;
+}
+
+export const uploadFilesetData = async (
+	track: Track,
+	fileData: Blob,
+	options: UploadProgressOptions = {}
+) : Promise<Result<{ filesetId: number; versionNumber?: number }>> => {
 	let url = `/api/musician/songs/${track.songId}/tracks/${track.id}/fileset/new`;
 	if (track.fileSetId) {
 		url += '?filesetId=' + track.fileSetId;
@@ -340,12 +349,32 @@ export const uploadFilesetData = async (track: Track, fileData: Blob) : Promise<
 	// Wrap the blob in FormData
     const formData = new FormData();
     // The key "file" must match the parameter name in your C# method: IFormFile file
-    formData.append('file', fileData, 'upload.txt'); 
+    formData.append('file', fileData, options.fileName ?? 'upload.txt'); 
 
-    const response = await fetch(url, {
-        method: "POST",
-        body: formData 
+    // XHR, not fetch: fetch cannot report upload progress.
+    const response = await new Promise<Response | Error>((resolve) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', url);
+
+        xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable && options.onProgress) {
+                options.onProgress(Math.round((event.loaded / event.total) * 100));
+            }
+        };
+
+        xhr.onload = () => {
+            const contentType = xhr.getResponseHeader('Content-Type') ?? 'application/json';
+            resolve(new Response(xhr.responseText, { status: xhr.status, headers: { 'Content-Type': contentType } }));
+        };
+
+        xhr.onerror = () => resolve(new Error('Network error while uploading the file.'));
+        xhr.onabort = () => resolve(new Error('The upload was cancelled.'));
+
+        xhr.send(formData);
     });
+
+    if (response instanceof Error)
+        return { ok: false, error: response };
 
 	let error = await checkHttpResponse(response, `uploading file data for trackId=${track.id}, filesetId=${track.fileSetId}`);
 	if (error) return { ok: false, error };

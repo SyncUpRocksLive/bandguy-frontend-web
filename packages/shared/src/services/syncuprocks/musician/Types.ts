@@ -17,11 +17,17 @@ export interface SetOverview {
 	songs: SongOverview[];
 }
 
+/**
+ * What a track is for, not what it contains (that is `format`).
+ * Legacy instrument values are kept so existing rows keep displaying; they are no longer offered on create.
+ */
 export enum TrackType {
+	Sync = 'Sync',
+	Player = 'Player',
+	Global = 'Global',
 	Guitar = 'Guitar',
 	Vocals = 'Vocals',
 	RhythmGuitar = 'RhythmGuitar',
-	Global = 'Global',
 }
 
 export interface Track {
@@ -35,6 +41,7 @@ export interface Track {
 	versionNumber?: number;
 	configuration?: string;
 	fileSizeBytes?: number;
+	fileUploadedAtMsUtc?: number;
 }
 
 export interface Song {

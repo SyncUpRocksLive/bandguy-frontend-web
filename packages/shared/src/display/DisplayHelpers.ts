@@ -11,18 +11,10 @@ export function msToHMS(ms: number) {
 	})}`;
 }
 
-const typeIcons: Record<string, string> = {
-	vocals: '🎤',
-	leadvocals: '🎤',
-	drums: '🥁',
-	bass: '🎸',
-	guitar: '🎸',
-	metronome: '⏱️',
-	keyboard: '🎹',
-	text: '📝',
-	default: '🎵'
-};
+export function formatBytes(bytes?: number): string {
+	if (!bytes || bytes <= 0) return '';
 
-export function getTextBadge(type: string): string {
-	return typeIcons[type.toLowerCase()] || typeIcons.default;
+	return bytes >= 1024 * 1024
+		? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+		: `${Math.round(bytes / 1024)} KB`;
 }
