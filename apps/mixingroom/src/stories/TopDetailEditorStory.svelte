@@ -1,5 +1,5 @@
 <script lang="ts">
-	import TrackEditor from '../../../mixingroom/src/Components/TrackEditor/TrackEditor.svelte';
+	import TrackEditor from '@/Components/TrackEditor/TrackEditor.svelte';
 	import { TrackType, type Track } from '@shared/services/syncuprocks/musician/Types';
 	import { serializeMarkerCueConfiguration, type CueMarker } from '@shared/parsers/tracks/MarkerCueTrack';
 

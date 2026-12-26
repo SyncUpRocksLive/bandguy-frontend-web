@@ -10,6 +10,8 @@
   ],
   "scripts": {
     "dev-all": "concurrently -n \"LANDING,JAM\" -c \"magenta,yellow,cyan,blue\" \"vite\" \"npm run dev --workspace=apps/jam\" \"npm run dev --workspace=apps/mixingroom\"",
+    "storybook:jam": "npm run storybook --workspace=apps/jam",
+    "storybook:mixingroom": "npm run storybook --workspace=apps/mixingroom",
     "build": "npm run build --workspaces",
     "install-all": "npm install && npm install --workspaces",
     "test": "vitest run",

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/svelte';
 import { expect } from 'storybook/test';
-import BasicTableEdit from '../../../mixingroom/src/Components/BasicTableEdit.svelte';
+import BasicTableEdit from '@/Components/BasicTableEdit.svelte';
 
 interface Row {
 	id: number;
