@@ -2,7 +2,7 @@
 	import { auth } from "@shared/ui/stores/Auth.svelte";
 	import { deleteSet, getSetsOverview, saveSet, saveSetsOverview } from "@shared/services/syncuprocks/musician/Api";
 	import type { SetOverview } from "@shared/services/syncuprocks/musician/Types";
-	import BasicTableEdit, { type ColumnDefinition, type TableConfig } from "@/Components/BasicTableEdit.svelte";
+	import BasicTableEdit, { type TableConfig } from "@/Components/BasicTableEdit.svelte";
 	import Upload from "./Components/Setlist/Upload.svelte";
 	import { router } from "@/Router.svelte";
 	import SongEditor from "./Components/Setlist/SongEditor.svelte";
@@ -43,11 +43,7 @@
 				key: 'tags',
 				header: 'Tags',
 				width: '1.5fr',
-				display: (set) => getTags(set.id).join(', ') || '',
-				render: (set, isEditing, value, onChange) => {
-					const tags = getTags(set.id);
-					return `<div class="tags">${tags.map(tag => `<span class="tag">${tag}</span>`).join('')}</div>`;
-				}
+				display: (set) => getTags(set.id).join(', ')
 			},
 			{
 				key: 'createdAtMsUtc',
@@ -320,18 +316,4 @@
 		gap: 1rem;
 	}
 
-	.tags {
-		display: flex;
-		gap: 0.5rem;
-		flex-wrap: wrap;
-	}
-
-	.tag {
-		display: inline-block;
-		padding: 0.25rem 0.5rem;
-		background-color: var(--ed-border);
-		border-radius: 12px;
-		font-size: 0.75rem;
-		color: var(--ed-text);
-	}
 </style>

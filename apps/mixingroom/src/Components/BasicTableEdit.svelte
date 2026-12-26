@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import Icon from './Icon.svelte';
 
 	// TODO: 
 	// - Use keyboard events for save/cancel in edit mode, and maybe for delete confirmation as well. Also, navigating the list with arrow keys would be a nice enhancement for power users.
@@ -161,6 +162,12 @@
 		editingValues[key] = value;
 	}
 
+	function cellText(item: any, col: ColumnDefinition<any>): string {
+		const value = col.display ? col.display(item) : item?.[col.key];
+		if (value === null || value === undefined) return '';
+		return String(value).trim();
+	}
+
 	function handleKeyDown(e: KeyboardEvent) {
 		if (e.key === 'Enter') {
 			saveEdit();
@@ -234,8 +241,10 @@
 											class="edit-input"
 										/>
 									{/if}
+								{:else if cellText(item, col)}
+									<span class="cell-text" title={cellText(item, col)}>{cellText(item, col)}</span>
 								{:else}
-									{col.display ? col.display(item) : (item as any)[col.key]}
+									<span class="cell-text empty-value" aria-hidden="true">&mdash;</span>
 								{/if}
 							</div>
 						{/each}
@@ -243,27 +252,30 @@
 						<div class="data-cell actions-cell last-cell">
 							{#if isEditing}
 								<div class="edit-actions" onclick={(e) => e.stopPropagation()}>
-									<button class="btn-small btn-save" onclick={saveEdit}>✓</button>
-									<button class="btn-small btn-cancel" onclick={cancelEdit}>✕</button>
+									<button class="btn-small btn-save" onclick={saveEdit} title="Save" aria-label="Save"><Icon name="save" /></button>
+									<button class="btn-small btn-cancel" onclick={cancelEdit} title="Cancel" aria-label="Cancel"><Icon name="cancel" /></button>
 								</div>
 							{:else}
 								{#if config.allowEditing}
 								<button
 									class="btn-small btn-edit"
 									onclick={(e) => { e.stopPropagation(); startEdit(item); }}
-									title="Edit">✎</button>
+									title="Edit"
+									aria-label="Edit"><Icon name="edit" /></button>
 								{/if}
 								{#if onclone}
 									<button
 										class="btn-small btn-edit"
 										onclick={(e) => { e.stopPropagation(); onclone(item); }}
-										title="Clone">📄</button>
+										title="Clone"
+										aria-label="Clone"><Icon name="clone" /></button>
 								{/if}
 								{#if onopen}
 									<button
 										class="btn-small btn-edit"
 										onclick={(e) => { e.stopPropagation(); onopen(item); }}
-										title="Open">📂</button>
+										title="Open"
+										aria-label="Open"><Icon name="open" /></button>
 								{/if}
 							{/if}
 						</div>
@@ -406,8 +418,9 @@
 
 	.table-grid {
 		display: grid;
-		gap: 0.5rem 0;
+		gap: 0.35rem 0;
 		align-items: center;
+		grid-auto-rows: minmax(2.9rem, max-content);
 	}
 
 	.table-row {
@@ -424,20 +437,35 @@
 	}
 
 	.header-cell {
-		padding: 0.75rem;
-		font-weight: regular;
+		display: flex;
+		align-items: center;
+		min-height: 2.9rem;
+		padding: 0.45rem 0.75rem;
+		font-weight: 600;
 		background-color: var(--ed-bg-alt);
 		border: 1px solid var(--ed-border);
 		border-radius: 4px;
 	}
 
 	.data-cell {
-		padding: 0.75rem;
+		display: flex;
+		align-items: center;
+		min-height: 2.9rem;
+		padding: 0.45rem 0.75rem;
 		border: 1px solid var(--ed-border-subtle);
 		transition: background-color 0.2s;
 		overflow: hidden;
+	}
+
+	.cell-text {
+		min-width: 0;
+		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.empty-value {
+		color: var(--ed-text-faint);
 	}
 
 	/* First cell in row - left rounded corners */
@@ -451,7 +479,8 @@
 	}
 
 	.actions-cell {
-		text-align: right;
+		justify-content: flex-end;
+		gap: 0.25rem;
 	}
 
 	.edit-input {
@@ -474,12 +503,16 @@
 	}
 
 	.btn-small {
-		padding: 0.2rem 0.4rem;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.75rem;
+		height: 1.75rem;
+		padding: 0;
 		border: 1px solid var(--ed-border);
 		border-radius: 3px;
 		background-color: var(--ed-bg-sunken);
 		cursor: pointer;
-		font-size: 0.85rem;
 		transition: background-color 0.2s;
 	}
 
