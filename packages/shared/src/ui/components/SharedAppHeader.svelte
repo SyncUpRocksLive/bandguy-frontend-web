@@ -8,9 +8,10 @@
 		center?: Snippet;
 		actions?: Snippet;
 		profile?: Snippet;
+		footer?: Snippet;
 	}
 
-	let { navigation, center, actions, profile }: Props = $props();
+	let { navigation, center, actions, profile, footer }: Props = $props();
 	let isMenuOpen = $state(false);
 
 	function closeMenu() {
@@ -88,6 +89,12 @@
 					}}
 				>{item.label}</a>
 			{/each}
+
+			{#if footer}
+				<div class="menu-footer">
+					{@render footer()}
+				</div>
+			{/if}
 		</nav>
 	{/if}
 </div>
@@ -227,6 +234,10 @@
 	.menu-close:hover,
 	.menu-close:focus-visible {
 		background: var(--sg-border-subtle);
+	}
+
+	.menu-footer {
+		margin-top: auto;
 	}
 
 	.menu-profile {
