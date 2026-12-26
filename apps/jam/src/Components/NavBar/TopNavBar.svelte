@@ -10,6 +10,7 @@
 	import HostModeStatus from './HostModeStatus.svelte';
 	import GuestModeStatus from './GuestModeStatus.svelte';
 	import UserProfile from '@shared/ui/components/UserProfile.svelte';
+	import AppVersionInfo from '@shared/ui/components/AppVersionInfo.svelte';
 	import TopNavBadge from './TopNavBadge.svelte';
 	import FullscreenMode from './FullscreenMode.svelte';
 	import ThemeSwitcher from '@shared/ui/components/ThemeSwitcher.svelte';
@@ -93,6 +94,10 @@
 
 		{#snippet profile()}
 			<UserProfile />
+		{/snippet}
+
+		{#snippet footer()}
+			<AppVersionInfo />
 		{/snippet}
 	</SharedAppHeader>
 

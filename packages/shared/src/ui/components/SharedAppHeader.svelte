@@ -80,15 +80,17 @@
 				</div>
 			{/if}
 
-			{#each navigation as item (item.label)}
-				<a
-					href={item.href}
-					onclick={(event) => {
-						item.onclick?.(event);
-						closeMenu();
-					}}
-				>{item.label}</a>
-			{/each}
+			<div class="menu-links">
+				{#each navigation as item (item.label)}
+					<a
+						href={item.href}
+						onclick={(event) => {
+							item.onclick?.(event);
+							closeMenu();
+						}}
+					>{item.label}</a>
+				{/each}
+			</div>
 
 			{#if footer}
 				<div class="menu-footer">
@@ -201,7 +203,7 @@
 		width: min(20rem, 86vw);
 		display: flex;
 		flex-direction: column;
-		overflow-y: auto;
+		overflow: hidden;
 		border-right: 1px solid var(--sg-border-subtle);
 		background: var(--sg-menu-bg);
 		box-shadow: 12px 0 32px var(--sg-shadow);
@@ -236,8 +238,14 @@
 		background: var(--sg-border-subtle);
 	}
 
+	.menu-links {
+		flex: 1 1 auto;
+		overflow-y: auto;
+	}
+
 	.menu-footer {
-		margin-top: auto;
+		flex-shrink: 0;
+		background: var(--sg-menu-bg);
 	}
 
 	.menu-profile {

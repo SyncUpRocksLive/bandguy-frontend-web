@@ -1,5 +1,5 @@
 # Stage 1: Build
-FROM node:24-slim AS builder
+FROM node:26-slim AS builder
 
 # Add essential build tools (slim needs these for some npm installs)
 RUN apt-get update && apt-get install -y python3 make g++ && ln -s /usr/bin/python3 /usr/bin/python
@@ -39,6 +39,10 @@ COPY apps/mixingroom/index.html ./apps/mixingroom/
 COPY packages/ ./packages/
 
 # RUN ls -R ./apps/jam/src/
+
+# Build identifier shown in the side menu (falls back to "dev" outside CI images).
+ARG BUILD_VERSION=dev
+ENV VITE_APP_VERSION=$BUILD_VERSION
 
 RUN npm run build --workspaces
 

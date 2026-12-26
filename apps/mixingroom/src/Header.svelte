@@ -1,6 +1,7 @@
 <script lang="ts">
 	import SharedAppHeader from "@shared/ui/components/SharedAppHeader.svelte";
 	import UserProfile from "@shared/ui/components/UserProfile.svelte";
+	import AppVersionInfo from "@shared/ui/components/AppVersionInfo.svelte";
 	import ThemeSwitcher from "@shared/ui/components/ThemeSwitcher.svelte";
 	import type { HeaderNavigationItem } from "@shared/ui/components/HeaderNavigation";
 	import { router } from "@/Router.svelte";
@@ -22,5 +23,9 @@
 
 	{#snippet profile()}
 		<UserProfile />
+	{/snippet}
+
+	{#snippet footer()}
+		<AppVersionInfo />
 	{/snippet}
 </SharedAppHeader>
