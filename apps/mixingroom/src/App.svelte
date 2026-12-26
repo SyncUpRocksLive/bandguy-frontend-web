@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Main mixing room components will be added here
 	import Header from "./Header.svelte";
+	import AuthGate from "@shared/ui/components/AuthGate.svelte";
 	import { auth } from "@shared/ui/stores/Auth.svelte";
 	import Login from "@shared/ui/components/Login.svelte";
 	import ToastHost from "@shared/ui/components/ToastHost.svelte";
@@ -13,30 +14,35 @@
 
 <ToastHost />
 
-{#if auth.isAuthenticated === true && auth.canAccessMixingStation}
-	{#await import(`./Areas/${router.route.area}.svelte`)}
-		<!-- only show loading spinner if taking > 4 secs... -->
-	{:then module}
-		<svelte:component this={module.default} params={router.route.params} />
-	{:catch}
-		<p>Could not load view {router.route.area}</p>
-		<button onclick={() => router.navigate("Home")}>Go Home</button>
-	{/await}
-{:else if auth.isAuthenticated === true}
-	<section class="no-access">
-		<h2>Welcome to the Sync Up Rocks Beta!</h2>
-		<p>
-			The Mixing Room is in closed beta right now—head over to our
-			<a href="/development.html">Backstage Access page</a>
-			to hop into Discord for access or report any bugs you run into.
-		</p>
-		<p>Live jam sessions are open and ready to go:</p>
-		<a href={JAM_URL}>Join a jam</a>
-	</section>
+<AuthGate>
+	{#snippet authenticated()}
+		{#if auth.canAccessMixingStation}
+			{#await import(`./Areas/${router.route.area}.svelte`)}
+				<!-- only show loading spinner if taking > 4 secs... -->
+			{:then module}
+				<svelte:component this={module.default} params={router.route.params} />
+			{:catch}
+				<p>Could not load view {router.route.area}</p>
+				<button onclick={() => router.navigate("Home")}>Go Home</button>
+			{/await}
+		{:else}
+			<section class="no-access">
+				<h2>Welcome to the Sync Up Rocks Beta!</h2>
+				<p>
+					The Mixing Room is in closed beta right now—head over to our
+					<a href="/development.html">Backstage Access page</a>
+					to hop into Discord for access or report any bugs you run into.
+				</p>
+				<p>Live jam sessions are open and ready to go:</p>
+				<a href={JAM_URL}>Join a jam</a>
+			</section>
+		{/if}
+	{/snippet}
 
-{:else}
-	<Login />
-{/if}
+	{#snippet anonymous()}
+		<Login />
+	{/snippet}
+</AuthGate>
 
 <footer id="spacer"></footer>
 

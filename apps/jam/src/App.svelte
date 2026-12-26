@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { QueryClientProvider } from "@tanstack/svelte-query";
-	import { auth } from "@shared/ui/stores/Auth.svelte";
+	import AuthGate from "@shared/ui/components/AuthGate.svelte";
 	import { router } from "./Router.svelte";
 	import Login from "@shared/ui/components/Login.svelte";
 	import Home from "./Components/Area/Home.svelte";
@@ -43,28 +43,32 @@
 
 <QueryClientProvider client={queryClient}>
     <div class="app-container">
-		{#if auth.isAuthenticated}
-			<TopNavBar />
+		<AuthGate>
+			{#snippet authenticated()}
+				<TopNavBar />
 
-			{#if router.route.area === "Home"}
-				<Home />
-			{:else if router.route.area === "HostSets"}
-				<SetList />
-			{:else if router.route.area === "HostSetView"}
-				<SetView setId={parseInt(router.route.params[0])} />
-			{:else if router.route.area === "SoloSets"}
-				<SetList />
-			{:else if router.route.area === "SoloSetView"}
-				<SetView setId={parseInt(router.route.params[0])} />
-			{:else if router.route.area === "Guest"}
-				<SetList />
-			{:else}
-				<p>Unknown route: {router.route.area}</p>
-				<button onclick={() => router.navigate("Home")}>Go Home</button>
-			{/if}
-		{:else}
-			<Login />
-		{/if}
+				{#if router.route.area === "Home"}
+					<Home />
+				{:else if router.route.area === "HostSets"}
+					<SetList />
+				{:else if router.route.area === "HostSetView"}
+					<SetView setId={parseInt(router.route.params[0])} />
+				{:else if router.route.area === "SoloSets"}
+					<SetList />
+				{:else if router.route.area === "SoloSetView"}
+					<SetView setId={parseInt(router.route.params[0])} />
+				{:else if router.route.area === "Guest"}
+					<SetList />
+				{:else}
+					<p>Unknown route: {router.route.area}</p>
+					<button onclick={() => router.navigate("Home")}>Go Home</button>
+				{/if}
+			{/snippet}
+
+			{#snippet anonymous()}
+				<Login />
+			{/snippet}
+		</AuthGate>
 	</div>
 </QueryClientProvider>
 
