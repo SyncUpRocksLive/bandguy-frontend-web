@@ -309,10 +309,7 @@ export const getFilesetDataByVersion = async (filesetId: number, fileVersion?: n
 		trackUrl += `?fileVersion=${fileVersion}`;
 	}
 	
-	const response = await fetch(trackUrl, { 
-		method: "GET",
-		headers: { "Content-Type": "application/json" }
-	});
+	const response = await fetch(trackUrl, { method: "GET" });
 
 	if (response.status !== 200) {
 		const errorMsg = `HTTP error ${response.status} for fetching file version data for filesetId=${filesetId}, fileVersionId=${fileVersion}: ${response.statusText}`;

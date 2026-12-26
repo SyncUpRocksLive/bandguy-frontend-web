@@ -34,7 +34,7 @@ function calls(fetchMock: ReturnType<typeof stubFetch>): FetchCall[] {
 }
 
 function ticketOf(call: FetchCall): string | undefined {
-	return (call[1].headers as Record<string, string>)['X-Jam-Ticket'];
+	return (call[1].headers as Record<string, string> | undefined)?.['X-Jam-Ticket'];
 }
 
 const setsBody = { success: true, data: [{ id: 5, name: 'Set A', songs: [] }], errorMessage: null };
@@ -50,9 +50,9 @@ describe('library source - track bytes', () => {
 		const result = await ownerLibrarySource.loadTrack(track());
 
 		expect(result.ok).toBe(true);
-		const [url, init] = calls(fetchMock)[0];
+		const [url] = calls(fetchMock)[0];
 		expect(url).toBe('/api/musician/file/42/data?fileVersion=1');
-		expect((init.headers as Record<string, string>)['X-Jam-Ticket']).toBeUndefined();
+		expect(ticketOf(calls(fetchMock)[0])).toBeUndefined();
 	});
 
 	it('reads the host library through the shared route with the current ticket', async () => {
@@ -62,9 +62,9 @@ describe('library source - track bytes', () => {
 		const result = await source.loadTrack(track());
 
 		expect(result.ok).toBe(true);
-		const [url, init] = calls(fetchMock)[0];
+		const [url] = calls(fetchMock)[0];
 		expect(url).toBe('/api/musician/shared/host-1/file/42/data?fileVersion=1');
-		expect((init.headers as Record<string, string>)['X-Jam-Ticket']).toBe('ticket-123');
+		expect(ticketOf(calls(fetchMock)[0])).toBe('ticket-123');
 	});
 
 	it('re-reads the ticket for every load so a rotated ticket is used', async () => {
