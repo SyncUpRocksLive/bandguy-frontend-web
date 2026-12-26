@@ -1,5 +1,9 @@
 <script lang="ts">
 	import Band from "@/Assets/Band.svelte";
+	import Setlists from "@/Assets/Setlists.svelte";
+	import SongLibrary from "@/Assets/SongLibrary.svelte";
+	import Notebook from "@/Assets/Notebook.svelte";
+	import News from "@/Assets/News.svelte";
 	import { router } from "@/Router.svelte";
 </script>
 
@@ -16,7 +20,9 @@
 			</div>
 			
 			<div class="control-item">
-				<div class="icon">📋</div>
+				<div class="icon">
+					<Setlists size={84} color="white"/>
+				</div>
 				<h4>Setlists</h4>
 				<p>
 					View and edit your setlists. Add or remove songs from your
@@ -30,7 +36,9 @@
 			</div>
 
 			<div class="control-item">
-				<div class="icon">🎵</div>
+				<div class="icon">
+					<SongLibrary size={84} color="white"/>
+				</div>
 				<h4>Song Library</h4>
 				<p>
 					Browse and edit your complete song library. Songs can be
@@ -44,7 +52,9 @@
 			</div>
 
 			<div class="control-item">
-				<div class="icon">📋</div>
+				<div class="icon">
+					<Notebook size={84} color="white"/>
+				</div>
 				<h4>Notebook</h4>
 				<p>
 					Record and manage scratch notes... favorite songs, setlist
@@ -58,7 +68,9 @@
 			</div>
 
 			<div class="control-item">
-				<div class="icon">📰</div>
+				<div class="icon">
+					<News size={84} color="white"/>
+				</div>
 				<h4>News!</h4>
 				<p>Stay updated with the latest news and announcements.</p>
 				<button class="control-btn" disabled>Coming Soon</button>
@@ -111,7 +123,10 @@
 	}
 
 	.icon {
-		font-size: 3rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 100px;
 		margin-bottom: 1rem;
 		opacity: 0.9;
 	}
