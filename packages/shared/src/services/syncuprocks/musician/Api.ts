@@ -1,5 +1,5 @@
 import type { ApiResponseBase } from "@shared/services/syncuprocks/Types";
-import type { MusicianCurrentUsage, SetComplete, SetOverview, Song, SongOverview, Track } from "@shared/services/syncuprocks/musician/Types";
+import type { MusicianCurrentUsage, MusicianPlan, SetComplete, SetOverview, Song, SongOverview, Track } from "@shared/services/syncuprocks/musician/Types";
 import { LogError } from "@shared/services/Logger";
 
 export type Result<T, E = Error> = 
@@ -17,6 +17,23 @@ export const getCurrentUsage = async (): Promise<Result<MusicianCurrentUsage>> =
 
 	const data: ApiResponseBase<MusicianCurrentUsage> = await response.json();
 	error = checkErrorResponse(data, 'fetching musician usage', true);
+	if (error)
+		return { ok: false, error };
+
+	return { ok: true, value: data.data! };
+};
+
+export const getPlan = async (): Promise<Result<MusicianPlan>> => {
+	const response = await fetch('/api/musician/plan', {
+		method: 'GET',
+		headers: { 'Content-Type': 'application/json' }
+	});
+	let error = await checkHttpResponse(response, 'fetching musician plan');
+	if (error)
+		return { ok: false, error };
+
+	const data: ApiResponseBase<MusicianPlan> = await response.json();
+	error = checkErrorResponse(data, 'fetching musician plan', true);
 	if (error)
 		return { ok: false, error };
 

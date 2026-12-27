@@ -1,15 +1,17 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { auth } from '@shared/ui/stores/Auth.svelte';
-	import { getCurrentUsage } from '@shared/services/syncuprocks/musician/Api';
+	import { getCurrentUsage, getPlan } from '@shared/services/syncuprocks/musician/Api';
 	import { friendlyRoles } from '@shared/services/syncuprocks/auth/Roles';
-	import type { MusicianCurrentUsage } from '@shared/services/syncuprocks/musician/Types';
+	import { formatWithLimit } from '@shared/ui/usageLimits';
+	import type { MusicianCurrentUsage, MusicianPlan } from '@shared/services/syncuprocks/musician/Types';
 
 	let roles = $derived(friendlyRoles(auth.roles));
 	let show = $state(false);
 	let trigger = $state<HTMLButtonElement | null>(null);
 	let accountLink = $state<HTMLAnchorElement | null>(null);
 	let currentUsage = $state<MusicianCurrentUsage | null>(null);
+	let currentPlan = $state<MusicianPlan | null>(null);
 	let usageLoading = $state(false);
 	let usageError = $state('');
 	let usageRequestId = 0;
@@ -20,18 +22,22 @@
 		usageError = '';
 
 		try {
-			const result = await getCurrentUsage();
+			const [usage, plan] = await Promise.all([getCurrentUsage(), getPlan()]);
 			if (requestId !== usageRequestId) return;
 
-			if (result.ok) {
-				currentUsage = result.value;
+			// Limits are decoration: a missing plan still shows usage rather than an error.
+			currentPlan = plan.ok ? plan.value : null;
+
+			if (usage.ok) {
+				currentUsage = usage.value;
 			} else {
 				currentUsage = null;
-				usageError = result.error.message;
+				usageError = usage.error.message;
 			}
 		} catch (error) {
 			if (requestId !== usageRequestId) return;
 			currentUsage = null;
+			currentPlan = null;
 			usageError = error instanceof Error ? error.message : 'Unable to load current usage.';
 		} finally {
 			if (requestId === usageRequestId)
@@ -47,6 +53,7 @@
 
 		show = true;
 		currentUsage = null;
+		currentPlan = null;
 		void refreshUsage();
 		await tick();
 		accountLink?.focus();
@@ -135,17 +142,23 @@
 							Manage User
 						</a>
 						<section class="usage-section" aria-live="polite">
-							<h3>Current usage</h3>
+							<h3>
+								Current usage
+								{#if currentPlan}<span class="plan-badge">{currentPlan.tierName}</span>{/if}
+							</h3>
 							{#if usageLoading}
 								<p>Loading usage...</p>
 							{:else if usageError}
 								<p class="usage-error">{usageError}</p>
 							{:else if currentUsage}
 								<dl>
-									<div><dt>Songs</dt><dd>{currentUsage.songs}</dd></div>
-									<div><dt>Sets</dt><dd>{currentUsage.sets}</dd></div>
-									<div><dt>Bands</dt><dd>{currentUsage.bands}</dd></div>
-									<div><dt>Data used</dt><dd>{currentUsage.totalDataMegabytes} MB</dd></div>
+									<div><dt>Songs</dt><dd>{formatWithLimit(currentUsage.songs, currentPlan?.limits.songs)}</dd></div>
+									<div><dt>Sets</dt><dd>{formatWithLimit(currentUsage.sets, currentPlan?.limits.setlists)}</dd></div>
+									<div><dt>Bands</dt><dd>{formatWithLimit(currentUsage.bands, undefined)}</dd></div>
+									<div>
+										<dt>Data used</dt>
+										<dd>{formatWithLimit(currentUsage.totalDataMegabytes, currentPlan?.limits.audioStoredMegabytes)} MB</dd>
+									</div>
 								</dl>
 							{/if}
 						</section>
@@ -363,6 +376,18 @@
 		margin: 0 0 0.6rem;
 		color: var(--sg-text-strong);
 		font-size: 0.9rem;
+	}
+
+	.plan-badge {
+		margin-left: 0.4rem;
+		border: 1px solid var(--sg-border-strong);
+		border-radius: 999px;
+		padding: 0.05rem 0.5rem;
+		color: var(--sg-text-muted);
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
 	}
 
 	.usage-section p {

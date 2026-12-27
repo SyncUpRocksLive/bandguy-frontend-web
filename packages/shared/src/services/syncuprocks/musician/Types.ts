@@ -70,3 +70,19 @@ export interface MusicianCurrentUsage {
 	bands: number;
 	totalDataMegabytes: number;
 }
+
+/** Limits the API actually enforces for this account, from its active entitlement. */
+export interface MusicianPlanLimits {
+	setlists: number;
+	songs: number;
+	activeJamSessions: number;
+	clientsPerJam: number;
+	audioTracksPerSong: number;
+	audioUploadMegabytes: number;
+	audioStoredMegabytes: number;
+}
+
+export interface MusicianPlan {
+	tierName: string;
+	limits: MusicianPlanLimits;
+}
