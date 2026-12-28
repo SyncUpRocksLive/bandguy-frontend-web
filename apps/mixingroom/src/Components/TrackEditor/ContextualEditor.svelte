@@ -79,6 +79,7 @@ Based on track type, loads the specific editor into view
 
 	const isLyricEditor = $derived(track.format.toUpperCase() === 'LYRIC');
 	const isTextCloneable = $derived(track.format.toUpperCase() === 'TEXT');
+	const displayTrackName = $derived(isGlobalCueTrack(track) ? 'Cue' : track.name);
 
 	$effect(() => {
 		if (track.id === lastEditorTrackId) return;
@@ -105,7 +106,7 @@ Based on track type, loads the specific editor into view
 	<!-- Top Bar -->
 	<div class="editor-top-bar">
 		<div class="track-header">
-			<strong class="track-name" title={track.name}>{track.name}</strong>
+			<strong class="track-name" title={displayTrackName}>{displayTrackName}</strong>
 			{#if isTextCloneable}
 				<button
 					type="button"

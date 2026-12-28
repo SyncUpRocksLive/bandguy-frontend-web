@@ -144,6 +144,9 @@
 				{#each pinnedTracks as track (track.id)}
 					{@const isCollapsed = monitorSelection.isCollapsed(track.id)}
 					<div class="card-shell" class:card-collapsed={isCollapsed}>
+						<div class="card-label" title={track.name} aria-hidden="true">
+							<span>{track.name}</span>
+						</div>
 						{#if isAudioTrack(track)}
 							<!-- Audio stays mounted while collapsed so the clock and sound keep running. -->
 							<div class="card-body" class:hidden={isCollapsed}>
@@ -319,11 +322,49 @@
 	}
 
 	.card-shell {
+		position: relative;
+		display: flex;
+		align-items: stretch;
 		min-width: 0;
-		padding: 6px 8px;
 		border: 1px solid var(--ed-border-subtle);
 		border-radius: 6px;
 		background: var(--ed-bg);
+		overflow: hidden;
+	}
+
+	.card-label {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		padding: 4px 0;
+		border-right: 1px solid var(--ed-border-subtle);
+		background: var(--ed-bg-sunken);
+		overflow: hidden;
+	}
+
+	.card-label span {
+		max-height: 100%;
+		overflow: hidden;
+		color: var(--ed-text-muted);
+		font-size: 10px;
+		font-weight: 600;
+		letter-spacing: 0.03em;
+		line-height: 1;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		writing-mode: vertical-rl;
+		transform: rotate(180deg);
+	}
+
+	.card-body {
+		flex: 1;
+		min-width: 0;
+		padding: 5px 8px 5px 30px;
 	}
 
 	.card-collapsed {

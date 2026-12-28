@@ -9,10 +9,12 @@
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { isAudioTrack, type AudioUploadProgress } from '@shared/parsers/tracks/AudioTrack';
 	import { type MarkerCueTrack,
+		isGlobalCueTrack,
 		MARKER_CUE_TRACK_FORMAT,
 		type CueMarker
 	 } from '@shared/parsers/tracks/MarkerCueTrack';
 	import { LogInfo } from '@shared/services/Logger';
+	import { toast } from '@shared/ui/stores/Toasts.svelte';
 	import { untrack } from 'svelte';
 
 	interface Props {
@@ -103,6 +105,34 @@
 		hasChanges = false;
 	}
 
+	async function handleRenameTrack(track: Track, name: string) {
+		const nextName = name.trim();
+		if (!nextName || nextName === track.name || isGlobalCueTrack(track)) return;
+
+		const previousName = track.name;
+		track.name = nextName;
+
+		try {
+			if (onsavetrack) {
+				const saved = await onsavetrack(track);
+				if (saved === false) throw new Error('The track name was not saved.');
+			}
+
+			if (selectedTrack?.id === track.id) {
+				originalTrack = JSON.parse(JSON.stringify(selectedTrack));
+			}
+		} catch (renameError) {
+			track.name = previousName;
+			if (selectedTrack?.id === track.id) {
+				originalTrack = JSON.parse(JSON.stringify(selectedTrack));
+			}
+			toast.error(
+				`Could not rename "${previousName}"`,
+				renameError instanceof Error ? renameError.message : 'The track name was not saved.'
+			);
+		}
+	}
+
 	function handleDeleteTrack(trackId: number) {
 		if (confirm('Are you sure you want to delete this track?')) {
 			ondelete?.(trackId);
@@ -178,6 +208,7 @@
 			ontogglepin={(track) => monitorSelection.toggle(track.id)}
 			onselect={selectTrack}
 			ondelete={handleDeleteTrack}
+			onrename={handleRenameTrack}
 			onadd={handleAddTrack}
 		/>
 

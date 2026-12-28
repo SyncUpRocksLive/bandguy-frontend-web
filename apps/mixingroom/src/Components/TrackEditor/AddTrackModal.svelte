@@ -61,7 +61,7 @@ Model dialog used to add new tracks to a song
 	const defaultNameForKind: Record<TrackKind, string> = {
 		lyrics: 'Lyrics',
 		audio: 'Audio',
-		cue: 'Cues'
+		cue: 'Cue'
 	};
 
 	function kindUnavailable(kind: TrackKind): string | null {
@@ -97,18 +97,21 @@ Model dialog used to add new tracks to a song
 	function selectKind(kind: TrackKind) {
 		if (kindUnavailable(kind)) return;
 
+		errors = {};
 		const previousDefault = defaultNameForKind[trackKind];
 		trackKind = kind;
 		trackFormat = formatOptions[0].value;
 
-		// Keep a name the user typed; replace a default name with the new kind's default.
-		if (!trackName.trim() || trackName === previousDefault)
+		if (kind === 'cue') {
+			trackName = 'Cue';
+		} else if (!trackName.trim() || trackName === previousDefault || trackName === 'Cue') {
 			trackName = defaultNameForKind[kind];
+		}
 	}
 
 	function validate(): boolean {
 		errors = {};
-		if (!trackName.trim()) {
+		if (trackKind !== 'cue' && !trackName.trim()) {
 			errors.name = 'Track name is required';
 		}
 		return Object.keys(errors).length === 0;
@@ -129,7 +132,7 @@ Model dialog used to add new tracks to a song
 		}
 
 		const newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'> = {
-			name: trackName.trim(),
+			name: trackKind === 'cue' ? 'Cue' : trackName.trim(),
 			type: typeForKind[trackKind],
 			format: trackFormat,
 			versionNumber: undefined,
@@ -218,20 +221,22 @@ Model dialog used to add new tracks to a song
 			</div>
 
 			<!-- Track Name -->
-			<div class="form-group">
-				<label for="track-name">Track Name <span class="required">*</span></label>
-				<input
-					id="track-name"
-					type="text"
-					value={trackName}
-					placeholder="e.g., Lead Vocals, Main Guitar, Click Track"
-					onchange={(e) => (trackName = (e.target as HTMLInputElement).value)}
-					class:error={errors.name}
-				/>
-				{#if errors.name}
-					<span class="error-message">{errors.name}</span>
-				{/if}
-			</div>
+			{#if trackKind !== 'cue'}
+				<div class="form-group">
+					<label for="track-name">Track Name <span class="required">*</span></label>
+					<input
+						id="track-name"
+						type="text"
+						value={trackName}
+						placeholder="e.g., Lead Vocals, Main Guitar, Click Track"
+						onchange={(e) => (trackName = (e.target as HTMLInputElement).value)}
+						class:error={errors.name}
+					/>
+					{#if errors.name}
+						<span class="error-message">{errors.name}</span>
+					{/if}
+				</div>
+			{/if}
 
 			<!-- Kind: what this track is for. The stored type (player/sync/global) follows from it. -->
 			<div class="form-group">

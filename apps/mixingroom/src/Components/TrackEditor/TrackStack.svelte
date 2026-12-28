@@ -11,10 +11,11 @@
 		onselect?: (track: Track) => void;
 		ontogglepin?: (track: Track) => void;
 		ondelete?: (trackId: number) => void;
+		onrename?: (track: Track, name: string) => void;
 		onadd?: () => void;
 	}
 
-	const { tracks = [], selectedTrack = null, ispinned, onselect, ontogglepin, ondelete, onadd }: Props = $props();
+	const { tracks = [], selectedTrack = null, ispinned, onselect, ontogglepin, ondelete, onrename, onadd }: Props = $props();
 	const orderedTracks = $derived([...tracks].sort((left, right) => {
 		const leftIsCue = left.format === MARKER_CUE_TRACK_FORMAT;
 		const rightIsCue = right.format === MARKER_CUE_TRACK_FORMAT;
@@ -25,8 +26,10 @@
 <div class="track-stack">
 	<div class="stack-header">
 		<h3>Tracks</h3>
-		<button class="btn btn-add" title="Add track" onclick={onadd}>
-			<span>+</span>
+		<button class="btn btn-add" title="Add track" aria-label="Add track" onclick={onadd}>
+			<svg viewBox="0 0 16 16" aria-hidden="true">
+				<path d="M8 3v10M3 8h10" />
+			</svg>
 		</button>
 	</div>
 
@@ -46,6 +49,7 @@
 					onselect={() => onselect?.(track)}
 					ontogglepin={() => ontogglepin?.(track)}
 					ondelete={() => ondelete?.(track.id!)}
+					onrename={(name) => onrename?.(track, name)}
 				/>
 			{/each}
 		{/if}
@@ -66,7 +70,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 16px;
+		padding: 12px;
 		border-bottom: 1px solid var(--ed-border);
 		background-color: var(--ed-bg);
 	}
@@ -78,24 +82,42 @@
 	}
 
 	.btn-add {
-		width: 32px;
-		height: 32px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
 		padding: 0;
 		border: 1px solid var(--ed-accent);
 		background-color: var(--ed-accent);
 		color: var(--ed-on-color);
 		border-radius: 4px;
 		cursor: pointer;
-		font-size: 18px;
-		line-height: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		transition: background-color 0.2s;
+		transition:
+			background-color 0.15s,
+			transform 0.08s;
+	}
+
+	.btn-add svg {
+		width: 14px;
+		height: 14px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.6;
+		stroke-linecap: round;
 	}
 
 	.btn-add:hover {
 		background-color: var(--ed-accent-hover);
+	}
+
+	.btn-add:active {
+		transform: scale(0.94);
+	}
+
+	.btn-add:focus-visible {
+		outline: 2px solid var(--ed-accent);
+		outline-offset: 2px;
 	}
 
 	.track-list {
