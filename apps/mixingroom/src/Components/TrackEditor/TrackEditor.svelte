@@ -3,6 +3,9 @@
 	import ContextualEditor from './ContextualEditor.svelte';
 	import AddTrackModal from './AddTrackModal.svelte';
 	import TopDetailEditor from './TopDetailEditor.svelte';
+	import MonitorDock from '@/Components/Monitor/MonitorDock.svelte';
+	import { monitorSelection } from '@/Stores/MonitorSelection.svelte';
+	import { songPlayback } from '@/Stores/SongPlayback.svelte';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { isAudioTrack, type AudioUploadProgress } from '@shared/parsers/tracks/AudioTrack';
 	import { type MarkerCueTrack,
@@ -10,6 +13,7 @@
 		type CueMarker
 	 } from '@shared/parsers/tracks/MarkerCueTrack';
 	import { LogInfo } from '@shared/services/Logger';
+	import { untrack } from 'svelte';
 
 	interface Props {
 		tracks?: Track[];
@@ -44,6 +48,20 @@
 	);
 	// Basic tier allows one audio track per song; the API enforces it, the dialog just stops offering a second.
 	const audioTrackExists = $derived(tracks.some(track => isAudioTrack(track)));
+
+	// Every track starts unmuted on first load; muting afterwards is the user's choice.
+	// Read `tracks` outside `untrack` so a reset (or a mute) does not re-apply defaults.
+	$effect(() => {
+		const currentTracks = tracks;
+		untrack(() => monitorSelection.ensureDefaults(currentTracks));
+	});
+
+	$effect(() => {
+		return () => {
+			monitorSelection.reset();
+			songPlayback.reset();
+		};
+	});
 
 	// If/when the primary cue changed, and it was selected, update the selectedTrack reference to the new primary cue track
 	$effect(() => {
@@ -143,6 +161,8 @@
 		<TrackStack
 			{tracks}
 			{selectedTrack}
+			ispinned={(trackId) => monitorSelection.isPinned(trackId)}
+			ontogglepin={(track) => monitorSelection.toggle(track.id)}
 			onselect={selectTrack}
 			ondelete={handleDeleteTrack}
 			onadd={handleAddTrack}
@@ -164,6 +184,8 @@
 			</div>
 		{/if}
 	</div>
+
+	<MonitorDock {tracks} songDurationMilliseconds={songDurationMilliseconds} />
 
 	<!-- Add Track Modal -->
 	{#if showAddTrackModal}

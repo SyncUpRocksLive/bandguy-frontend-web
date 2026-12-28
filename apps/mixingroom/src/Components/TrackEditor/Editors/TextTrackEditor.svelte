@@ -1,9 +1,10 @@
 <script lang="ts">
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
-	import { getFilesetDataByVersion, uploadFilesetData } from '@shared/services/syncuprocks/musician/Api';
+	import { uploadFilesetData } from '@shared/services/syncuprocks/musician/Api';
 	import { formatCodePoint, formatLyricCharacter, sanitizeLyrics, validateLyricLimits, validateLyrics } from '@shared/parsers/lyrics/LyricSanitizer';
 	import { toast } from '@shared/ui/stores/Toasts.svelte';
 	import TrackMetadata from '@/Components/TrackEditor/TrackMetadata.svelte';
+	import { trackContentCache } from '@/Stores/TrackContentCache.svelte';
 	import { untrack } from 'svelte';
 
 	interface Props {
@@ -135,6 +136,7 @@
 			if (result.ok) {
 				track.fileSetId = result.value.filesetId;
 				track.versionNumber = result.value.versionNumber;
+				trackContentCache.invalidate(track);
 				console.log('TextTrackEditor::save File data uploaded successfully, updated fileset:', track.fileSetId, 'version:', track.versionNumber);
 				return true;
 			}
@@ -164,13 +166,10 @@
 		error = null;
 
 		try {
-			const result = await getFilesetDataByVersion(track.fileSetId, track.versionNumber);
+			const result = await trackContentCache.getText(track);
 
 			if (result.ok) {
-				// Convert blob to text and update content
-				const fileText = await result.value.text();
-				textContent = fileText;
-				// updateConfig();
+				textContent = result.value;
 			} else {
 				error = `Failed to load file: ${result.error.message}`;
 			}

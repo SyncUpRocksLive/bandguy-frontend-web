@@ -9,6 +9,8 @@ not take part in the track-level save/revert flow.
 	import AudioTrackPreview from '@/Components/TrackEditor/AudioTrackPreview.svelte';
 	import { AUDIO_ACCEPT, AUDIO_STORED_LABEL, scanAudioFile } from '@shared/parsers/tracks/AudioTrack';
 	import TrackMetadata from '@/Components/TrackEditor/TrackMetadata.svelte';
+	import { getAudioDurationMs, setAudioDurationMs } from '@/Stores/AudioBlobCache';
+	import { msToHMS } from '@shared/display/DisplayHelpers';
 	import { toast } from '@shared/ui/stores/Toasts.svelte';
 
 	interface Props {
@@ -22,6 +24,30 @@ not take part in the track-level save/revert flow.
 	let progress = $state(0);
 	let status = $state('');
 	let error = $state<string | null>(null);
+	let lengthMs = $state<number | null>(null);
+	let lengthLoading = $state(false);
+
+	$effect(() => {
+		const filesetId = track.fileSetId;
+		const version = track.versionNumber;
+		if (!filesetId) {
+			lengthMs = null;
+			lengthLoading = false;
+			return;
+		}
+
+		let cancelled = false;
+		lengthLoading = true;
+		void getAudioDurationMs(filesetId, version).then((ms) => {
+			if (cancelled) return;
+			lengthMs = ms;
+			lengthLoading = false;
+		});
+
+		return () => {
+			cancelled = true;
+		};
+	});
 
 	async function handleFile(event: Event) {
 		const input = event.target as HTMLInputElement;
@@ -60,6 +86,9 @@ not take part in the track-level save/revert flow.
 			track.versionNumber = upload.value.versionNumber;
 			track.fileSizeBytes = file.size;
 			track.fileUploadedAtMsUtc = Date.now();
+			setAudioDurationMs(upload.value.filesetId, upload.value.versionNumber, scan.durationSeconds * 1000);
+			lengthMs = scan.durationSeconds * 1000;
+			lengthLoading = false;
 
 			status = `Uploaded - ${Math.round(scan.durationSeconds)}s`;
 			toast.success(`Audio saved for "${track.name}"`);
@@ -82,6 +111,13 @@ not take part in the track-level save/revert flow.
 	{/if}
 
 	{#if track.fileSetId}
+		<!-- Offset/clip controls will join this row. -->
+		<div class="track-facts" aria-live="polite">
+			<span class="fact-label">Length</span>
+			<span class="fact-value">
+				{#if lengthLoading}Reading…{:else if lengthMs !== null}{msToHMS(lengthMs)}{:else}—{/if}
+			</span>
+		</div>
 		<TrackMetadata {track} formatLabel={AUDIO_STORED_LABEL} />
 	{/if}
 
@@ -125,6 +161,24 @@ not take part in the track-level save/revert flow.
 	.hint {
 		font-size: 0.85rem;
 		color: var(--text-muted, #888);
+	}
+
+	.track-facts {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+		font-size: 0.9rem;
+	}
+
+	.fact-label {
+		color: var(--text-muted, #888);
+		font-size: 0.75rem;
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+	}
+
+	.fact-value {
+		font-variant-numeric: tabular-nums;
 	}
 
 	.audio-upload {

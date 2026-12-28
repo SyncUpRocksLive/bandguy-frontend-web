@@ -49,7 +49,7 @@ function loadTokens() {
 function sourceFiles(directory: string): string[] {
 	return readdirSync(directory).flatMap((entry) => {
 		const path = join(directory, entry);
-		if (entry === 'node_modules' || entry === 'public' || entry === 'dist') return [];
+		if (entry === 'node_modules' || entry === 'public' || entry === 'dist' || entry === 'storybook-static') return [];
 		if (statSync(path).isDirectory()) return sourceFiles(path);
 		return /\.(svelte|css)$/.test(entry) ? [path] : [];
 	});

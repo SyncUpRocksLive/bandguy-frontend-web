@@ -1,14 +1,12 @@
 <!--
 @component
-HTML5 player for a stored audio track, with a download link.
+File details for a stored audio track, with a download link.
 
-The file is fetched as a blob through the authenticated API (never straight from S3) and kept in an in-memory
-cache for the session so flipping between tracks does not refetch. Nothing is written to localStorage or
-IndexedDB - persistence buys little here and the origin storage quota would be spent on audio.
+Playback lives in the Song Monitor dock, which owns the one audio element and the song clock. This panel only
+loads the current version through the authenticated API (shared session cache) so it can offer a download.
 -->
 <script lang="ts">
-	import { getFilesetDataByVersion } from '@shared/services/syncuprocks/musician/Api';
-	import { songPlayback } from '@/Stores/SongPlayback.svelte';
+	import { getAudioBlob, invalidateAudioBlob } from '@/Stores/AudioBlobCache';
 	import { formatBytes } from '@shared/display/DisplayHelpers';
 
 	interface Props {
@@ -20,55 +18,31 @@ IndexedDB - persistence buys little here and the origin storage quota would be s
 
 	const { filesetId, fileVersion, fileName = 'audio-track', fileSizeBytes }: Props = $props();
 
-	// Session cache of decoded blobs, keyed by version. Blobs survive without holding a URL alive.
-	const blobCache = new Map<string, Blob>();
-
 	let source = $state<string | null>(null);
 	let error = $state<string | null>(null);
 	let attempt = $state(0);
-	let audioElement = $state<HTMLAudioElement | null>(null);
-
-	// While this player exists it is the song clock; the cue timeline at the top mirrors it.
-	$effect(() => {
-		songPlayback.registerAudio(audioElement);
-
-		return () => songPlayback.registerAudio(null);
-	});
-
-	function syncPosition(element: HTMLAudioElement) {
-		songPlayback.setPosition(element.currentTime * 1000);
-	}
-
-	const cacheKey = $derived(`${filesetId}:${fileVersion ?? 'latest'}`);
 
 	const downloadName = $derived(`${toFileName(fileName)}.webm`);
 
 	$effect(() => {
 		let cancelled = false;
 		let url: string | null = null;
-		const key = cacheKey;
+		const version = fileVersion;
 		attempt; // re-run on retry
 
 		source = null;
 		error = null;
 
 		async function load() {
-			let blob = blobCache.get(key);
+			const result = await getAudioBlob(filesetId, version);
+			if (cancelled) return;
 
-			if (!blob) {
-				const result = await getFilesetDataByVersion(filesetId, fileVersion);
-				if (cancelled) return;
-
-				if (!result.ok) {
-					error = result.error.message;
-					return;
-				}
-
-				blob = result.value;
-				blobCache.set(key, blob);
+			if (!result.ok) {
+				error = result.error.message;
+				return;
 			}
 
-			url = URL.createObjectURL(blob);
+			url = URL.createObjectURL(result.value);
 			source = url;
 		}
 
@@ -87,10 +61,9 @@ IndexedDB - persistence buys little here and the origin storage quota would be s
 	}
 
 	function retry() {
-		blobCache.delete(cacheKey);
-		attempt++;
+		invalidateAudioBlob(filesetId, fileVersion);
+		attempt += 1;
 	}
-
 </script>
 
 <div class="audio-preview">
@@ -106,22 +79,11 @@ IndexedDB - persistence buys little here and the origin storage quota would be s
 	{#if error}
 		<span class="error-message">Could not load the audio: {error}</span>
 		<button type="button" class="btn-link" onclick={retry}>Retry</button>
-	{:else if source}
-		<!-- svelte-ignore a11y_media_has_caption -->
-		<audio
-			bind:this={audioElement}
-			controls
-			preload="metadata"
-			src={source}
-			ontimeupdate={(event) => syncPosition(event.currentTarget)}
-			onseeked={(event) => syncPosition(event.currentTarget)}
-			onplay={() => songPlayback.setPlaying(true)}
-			onpause={() => songPlayback.setPlaying(false)}
-			onended={() => songPlayback.setPlaying(false)}
-		></audio>
-	{:else}
+	{:else if !source}
 		<span class="loading">Loading audio…</span>
 	{/if}
+
+	<p class="monitor-hint">Audio plays in the Song Monitor below, so it keeps playing while you edit other tracks.</p>
 </div>
 
 <style>
@@ -152,12 +114,14 @@ IndexedDB - persistence buys little here and the origin storage quota would be s
 		font-size: 0.85rem;
 	}
 
-	.audio-preview audio {
-		width: 100%;
-	}
-
 	.loading {
 		font-size: 0.85rem;
+		color: var(--text-muted, #888);
+	}
+
+	.monitor-hint {
+		margin: 0;
+		font-size: 0.8rem;
 		color: var(--text-muted, #888);
 	}
 

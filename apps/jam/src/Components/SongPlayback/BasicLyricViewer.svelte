@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Lyric } from '@shared/parsers/lyrics/Lyrics';
-	import { buildDisplayLines, buildGroups, groupAlpha, visibleGroupsAt, type ChordMark, type DisplayCell, type DisplayLine, type DisplayGroup } from './lyricDisplay';
+	import { buildDisplayLines, buildGroups, groupAlpha, visibleGroupsAt, type ChordMark, type DisplayCell, type DisplayLine, type DisplayGroup } from '@shared/display/lyricDisplay';
 
 	const LinesPerGroup = 2;
 	const VisibleGroups = 2;

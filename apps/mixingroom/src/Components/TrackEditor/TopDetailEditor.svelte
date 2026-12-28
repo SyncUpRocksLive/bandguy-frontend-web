@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { tick } from 'svelte';
 	import { TrackType, type Track } from '@shared/services/syncuprocks/musician/Types';
 	import { type MarkerCueTrack,
 		MARKER_CUE_TRACK_FORMAT,
@@ -7,7 +7,7 @@
 		serializeMarkerCueConfiguration,
 		type CueMarker
 	 } from '@shared/parsers/tracks/MarkerCueTrack';
-	import { LogError, LogInfo, LogObject } from '@shared/services/Logger';
+	import { LogError, LogInfo } from '@shared/services/Logger';
 	import { songPlayback } from '@/Stores/SongPlayback.svelte';
 
 	interface Props {
@@ -40,8 +40,6 @@
 	let hoveredCueName = $state('');
 	let hoveredCuePosition = $state(0);
 	let draggingMarkerId = $state<string | null>(null);
-	let animationFrameId: number | undefined;
-	let previousFrameTime: number | undefined;
 
 	function getUniqueCueColor(): string {
 		const usedColors = new Set(markers.map(marker => marker.color.toUpperCase()));
@@ -55,70 +53,9 @@
 		return color;
 	}
 
-	function stopPlayback() {
-		songPlayback.audio?.pause();
-		songPlayback.setPlaying(false);
-		previousFrameTime = undefined;
-		if (animationFrameId !== undefined) {
-			cancelAnimationFrame(animationFrameId);
-			animationFrameId = undefined;
-		}
-	}
-
-	function advancePlayback(timestamp: number) {
-		if (!songPlayback.isPlaying) return;
-		if (previousFrameTime === undefined) previousFrameTime = timestamp;
-
-		songPlayback.setPosition(
-			Math.min(durationMilliseconds, songPlayback.positionMs + timestamp - previousFrameTime)
-		);
-		previousFrameTime = timestamp;
-
-		if (songPlayback.positionMs >= durationMilliseconds) {
-			stopPlayback();
-			return;
-		}
-		animationFrameId = requestAnimationFrame(advancePlayback);
-	}
-
-	function togglePlayback() {
-		// A registered audio element is the clock: play it instead of simulating.
-		const audio = songPlayback.audio;
-		if (audio) {
-			if (audio.paused) void audio.play();
-			else audio.pause();
-			return;
-		}
-
-		if (songPlayback.isPlaying) {
-			stopPlayback();
-			return;
-		}
-		if (durationMilliseconds <= 0) return;
-		if (songPlayback.positionMs >= durationMilliseconds) songPlayback.setPosition(0);
-		songPlayback.setPlaying(true);
-		previousFrameTime = undefined;
-		animationFrameId = requestAnimationFrame(advancePlayback);
-	}
-
-	onDestroy(stopPlayback);
-
-	// An audio track takes over the clock: drop the simulated frame loop when one registers.
+	// The song is the timeline; the monitor dock drives playback through the same clock.
 	$effect(() => {
-		if (!songPlayback.audio) return;
-
-		previousFrameTime = undefined;
-		if (animationFrameId !== undefined) {
-			cancelAnimationFrame(animationFrameId);
-			animationFrameId = undefined;
-		}
-	});
-
-	$effect(() => {
-		if (songPlayback.positionMs > durationMilliseconds) {
-			songPlayback.setPosition(Math.max(0, durationMilliseconds));
-		}
-		if (durationMilliseconds <= 0 && songPlayback.isPlaying) stopPlayback();
+		songPlayback.setDuration(durationMilliseconds);
 	});
 
 	const timelineSegments = $derived.by(() => {
@@ -163,11 +100,7 @@
 	});
 
 	function seekTo(milliseconds: number) {
-		const clamped = Math.min(Math.max(0, milliseconds), Math.max(durationMilliseconds, 0));
-		songPlayback.setPosition(clamped);
-
-		const audio = songPlayback.audio;
-		if (audio && Number.isFinite(clamped)) audio.currentTime = clamped / 1000;
+		songPlayback.seek(milliseconds);
 	}
 
 	function formatPosition(timeMs: number): string {
@@ -202,7 +135,7 @@
 
 	function startMarkerDrag(event: PointerEvent & { currentTarget: HTMLButtonElement }, markerId: string) {
 		event.preventDefault();
-		stopPlayback();
+		songPlayback.pause();
 		draggingMarkerId = markerId;
 		event.currentTarget.setPointerCapture(event.pointerId);
 	}
@@ -359,7 +292,7 @@
 			disabled={durationMilliseconds <= 0}
 			aria-label={songPlayback.isPlaying ? 'Pause playback' : 'Play'}
 			aria-pressed={songPlayback.isPlaying}
-			onclick={togglePlayback}
+			onclick={() => songPlayback.toggle()}
 		>
 			<span aria-hidden="true">{songPlayback.isPlaying ? 'Ⅱ' : '▶'}</span>
 		</button>

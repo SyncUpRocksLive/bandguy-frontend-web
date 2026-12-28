@@ -1,5 +1,5 @@
 import { LogError } from "@shared/services/Logger";
-import type { Track } from "@shared/services/syncuprocks/musician/Types";
+import { TrackType, type Track } from "@shared/services/syncuprocks/musician/Types";
 
 export const MARKER_CUE_TRACK_FORMAT = 'MarkerCue';
 export const MARKER_CUE_SCHEMA_VERSION = 1;
@@ -22,6 +22,11 @@ export type MarkerCueParseResult =
 
 export function isMarkerCueTrack(track: Pick<Track, 'format'>): boolean {
 	return track.format === MARKER_CUE_TRACK_FORMAT;
+}
+
+/** The song-wide cue track lives in the cue timeline at the top, not in the monitor dock. */
+export function isGlobalCueTrack(track: Pick<Track, 'format' | 'type'>): boolean {
+	return isMarkerCueTrack(track) && track.type === TrackType.Global;
 }
 
 export interface MarkerCueTrack extends Track {

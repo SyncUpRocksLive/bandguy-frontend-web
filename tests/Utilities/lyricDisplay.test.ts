@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buildDisplayLine, buildDisplayLines, buildGroups, groupAlpha, visibleGroupsAt } from '../../apps/jam/src/Components/SongPlayback/lyricDisplay';
+import { buildDisplayLine, buildDisplayLines, buildGroups, groupAlpha, visibleGroupsAt } from '../../packages/shared/src/display/lyricDisplay';
 import { LyricFormatVersion } from '@shared/parsers/lyrics/Lyrics';
 import type { Line, Lyric } from '@shared/parsers/lyrics/Lyrics';
 

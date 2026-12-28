@@ -2,16 +2,19 @@
 	import TrackCard from './TrackCard.svelte';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { MARKER_CUE_TRACK_FORMAT } from '@shared/parsers/tracks/MarkerCueTrack';
+	import { isMonitorableTrack } from '@/Stores/MonitorSelection.svelte';
 
 	interface Props {
 		tracks?: Track[];
 		selectedTrack?: Track | null;
+		ispinned?: (trackId: number) => boolean;
 		onselect?: (track: Track) => void;
+		ontogglepin?: (track: Track) => void;
 		ondelete?: (trackId: number) => void;
 		onadd?: () => void;
 	}
 
-	const { tracks = [], selectedTrack = null, onselect, ondelete, onadd }: Props = $props();
+	const { tracks = [], selectedTrack = null, ispinned, onselect, ontogglepin, ondelete, onadd }: Props = $props();
 	const orderedTracks = $derived([...tracks].sort((left, right) => {
 		const leftIsCue = left.format === MARKER_CUE_TRACK_FORMAT;
 		const rightIsCue = right.format === MARKER_CUE_TRACK_FORMAT;
@@ -38,7 +41,10 @@
 				<TrackCard
 					{track}
 					isSelected={selectedTrack?.id === track.id}
+					isPinned={ispinned?.(track.id) ?? false}
+					monitorable={isMonitorableTrack(track)}
 					onselect={() => onselect?.(track)}
+					ontogglepin={() => ontogglepin?.(track)}
 					ondelete={() => ondelete?.(track.id!)}
 				/>
 			{/each}

@@ -13,9 +13,11 @@ Based on track type, loads the specific editor into view
 	import { isAudioTrack } from '@shared/parsers/tracks/AudioTrack';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { type MarkerCueTrack,
+		isGlobalCueTrack,
 		isMarkerCueTrack,
 	 } from '@shared/parsers/tracks/MarkerCueTrack';
 	import { toast } from '@shared/ui/stores/Toasts.svelte';
+	import { isMonitorableTrack, monitorSelection } from '@/Stores/MonitorSelection.svelte';
 
 	interface Props {
 		track: Track;
@@ -74,24 +76,37 @@ Based on track type, loads the specific editor into view
 				<em>({track.type})</em></span
 			>
 		</div>
-		{#if !isMarkerCueTrack(track) && !isAudioTrack(track)}
+		{#if !isGlobalCueTrack(track)}
 			<div class="button-group">
-				<button
-					class="btn btn-secondary"
-					disabled={!hasChanges || loading}
-					onclick={onrevert}
-					title="Discard changes"
-				>
-					Revert
-				</button>
-				<button
-					class="btn btn-primary"
-					disabled={!hasChanges || loading}
-					onclick={handleSave}
-					title="Save changes"
-				>
-					{loading ? 'Saving...' : 'Save Track'}
-				</button>
+				{#if isMonitorableTrack(track)}
+					<button
+						class="btn btn-monitor"
+						class:pinned={monitorSelection.isPinned(track.id)}
+						title={monitorSelection.isPinned(track.id) ? 'Mute in monitor' : 'Unmute in monitor'}
+						aria-pressed={monitorSelection.isPinned(track.id)}
+						onclick={() => monitorSelection.toggle(track.id)}
+					>
+						🎧 {monitorSelection.isPinned(track.id) ? 'In monitor' : 'Muted'}
+					</button>
+				{/if}
+				{#if !isMarkerCueTrack(track) && !isAudioTrack(track)}
+					<button
+						class="btn btn-secondary"
+						disabled={!hasChanges || loading}
+						onclick={onrevert}
+						title="Discard changes"
+					>
+						Revert
+					</button>
+					<button
+						class="btn btn-primary"
+						disabled={!hasChanges || loading}
+						onclick={handleSave}
+						title="Save changes"
+					>
+						{loading ? 'Saving...' : 'Save Track'}
+					</button>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -199,6 +214,19 @@ Based on track type, loads the specific editor into view
 
 	.btn-secondary:not(:disabled):hover {
 		background-color: var(--ed-border);
+	}
+
+	.btn-monitor {
+		background-color: var(--ed-bg-sunken);
+		color: var(--ed-text-muted);
+		border-color: var(--ed-border);
+		font-size: 12px;
+	}
+
+	.btn-monitor.pinned {
+		color: var(--ed-accent);
+		border-color: var(--ed-accent);
+		background-color: var(--ed-accent-soft);
 	}
 
 	.editor-content {

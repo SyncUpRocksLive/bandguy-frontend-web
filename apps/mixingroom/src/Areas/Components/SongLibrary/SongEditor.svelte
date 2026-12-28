@@ -9,6 +9,10 @@
 	import { router } from '@/Router.svelte';
 	import { isMarkerCueTrack, asMarkerCueTrack } from '@shared/parsers/tracks/MarkerCueTrack';
 	import { LogObject } from '@shared/services/Logger';
+	import { monitorSelection } from '@/Stores/MonitorSelection.svelte';
+	import { songPlayback } from '@/Stores/SongPlayback.svelte';
+	import { clearAudioBlobs } from '@/Stores/AudioBlobCache';
+	import { trackContentCache } from '@/Stores/TrackContentCache.svelte';
 
 	interface Props {
 		songId?: number;
@@ -50,6 +54,11 @@
 	}
 
 	async function loadSong() {
+		monitorSelection.reset();
+		songPlayback.reset();
+		clearAudioBlobs();
+		trackContentCache.clear();
+
 		if (!songId || songId <= 0) {
 			console.log(`SongEditor::loadSong() NULL SONG - setting default song state`);
 
@@ -310,18 +319,36 @@
 
 <div class="song-editor">
 	<header class="editor-header">
-		<div class="header-info">
-			<div class="title-row">
-				<h2>Song - {song?.name ?? ''}</h2>
-				<button class="edit-btn" onclick={() => { editName = song?.name || ''; editDuration = song?.durationMilliseconds || 0; showEditModal = true; }} aria-label="Edit song">✏️</button>
-			</div>
-			<p class="song-meta">
-				Song ID: {song?.id} • {tracks.length} track{tracks.length !== 1 ? 's' : ''} • Duration: {song ? msToHMS(song.durationMilliseconds) : '--'}
-			</p>
+		<div class="title-row">
+			<h2>Song - {song?.name ?? ''}</h2>
+			<button
+				class="edit-btn"
+				onclick={() => {
+					editName = song?.name || '';
+					editDuration = song?.durationMilliseconds || 0;
+					showEditModal = true;
+				}}
+				aria-label="Edit song"
+				title="Edit song"
+			>
+				✏️
+			</button>
 		</div>
-		<div class="header-actions">
-			<!-- Future: Add global save, publish, etc. -->
-			<button class="edit-btn" onclick={() => { router.back('SongLibrary') }} aria-label="Edit song">X</button>
+
+		<div class="header-meta">
+			<span>Song ID: {song?.id ?? '--'}</span>
+			<span class="meta-dot" aria-hidden="true">•</span>
+			<span>{tracks.length} track{tracks.length !== 1 ? 's' : ''}</span>
+			<span class="meta-dot" aria-hidden="true">•</span>
+			<span>Duration: {song ? msToHMS(song.durationMilliseconds) : '--'}</span>
+			<button
+				class="close-btn"
+				onclick={() => router.back('SongLibrary')}
+				aria-label="Close song"
+				title="Close song"
+			>
+				✕
+			</button>
 		</div>
 	</header>
 
@@ -358,37 +385,39 @@
 	.editor-header {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		padding: 20px 24px;
+		gap: 16px;
+		padding: 10px 20px;
 		border-bottom: 1px solid var(--ed-border);
 		background-color: var(--ed-bg-alt);
 		flex-shrink: 0;
 	}
 
-	.header-info {
-		flex: 1;
-	}
-
 	.title-row {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 6px;
+		min-width: 0;
 	}
 
 	.editor-header h2 {
+		min-width: 0;
 		margin: 0;
-		font-size: 24px;
-		font-weight: 600;
+		overflow: hidden;
 		color: var(--ed-text);
+		font-size: 20px;
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.edit-btn {
-		background: none;
+		flex: 0 0 auto;
+		padding: 2px 4px;
 		border: none;
-		cursor: pointer;
-		font-size: 16px;
-		padding: 4px;
 		border-radius: 4px;
+		background: none;
+		cursor: pointer;
+		font-size: 14px;
 		transition: background-color 0.2s;
 	}
 
@@ -396,15 +425,52 @@
 		background-color: var(--ed-border-subtle);
 	}
 
-	.song-meta {
-		margin: 6px 0 0 0;
-		font-size: 13px;
+	.header-meta {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-left: auto;
 		color: var(--ed-text-muted);
+		font-size: 12px;
+		white-space: nowrap;
 	}
 
-	.header-actions {
-		display: flex;
-		gap: 12px;
+	.meta-dot {
+		color: var(--ed-border);
+	}
+
+	.close-btn {
+		width: 28px;
+		height: 28px;
+		margin-left: 4px;
+		padding: 0;
+		border: 1px solid var(--ed-border);
+		border-radius: 4px;
+		background: var(--ed-bg-sunken);
+		color: var(--ed-text-muted);
+		cursor: pointer;
+		font: inherit;
+		font-size: 13px;
+		line-height: 1;
+	}
+
+	.close-btn:hover {
+		border-color: var(--ed-danger);
+		color: var(--ed-danger);
+	}
+
+	@media (max-width: 720px) {
+		.editor-header {
+			flex-wrap: wrap;
+			gap: 4px 12px;
+			padding: 10px 14px;
+		}
+
+		.header-meta {
+			width: 100%;
+			margin-left: 0;
+			justify-content: flex-end;
+		}
 	}
 
 	.editor-main {

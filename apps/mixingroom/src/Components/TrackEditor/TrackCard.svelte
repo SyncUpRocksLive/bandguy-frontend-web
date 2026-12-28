@@ -6,11 +6,22 @@
 	interface Props {
 		track: Track;
 		isSelected?: boolean;
+		isPinned?: boolean;
+		monitorable?: boolean;
 		onselect?: () => void;
+		ontogglepin?: () => void;
 		ondelete?: () => void;
 	}
 
-	const { track, isSelected = false, onselect, ondelete }: Props = $props();
+	const {
+		track,
+		isSelected = false,
+		isPinned = false,
+		monitorable = true,
+		onselect,
+		ontogglepin,
+		ondelete
+	}: Props = $props();
 
 	function trackIcon(track: Track): string {
 		if (isAudioTrack(track)) return '🔊';
@@ -28,6 +39,11 @@
 		e.stopPropagation();
 		ondelete?.();
 	}
+
+	function handleTogglePin(e: Event) {
+		e.stopPropagation();
+		ontogglepin?.();
+	}
 </script>
 
 <div class="track-card" class:selected={isSelected} onclick={onselect}>
@@ -41,6 +57,18 @@
 			</div>
 		</div>
 	</div>
+	{#if monitorable}
+		<button
+			class="btn-pin"
+			class:pinned={isPinned}
+			title={isPinned ? 'Mute in monitor' : 'Unmute in monitor'}
+			aria-label={isPinned ? `Mute ${track.name} in monitor` : `Unmute ${track.name} in monitor`}
+			aria-pressed={isPinned}
+			onclick={handleTogglePin}
+		>
+			🎧
+		</button>
+	{/if}
 	<button
 		class="btn-delete"
 		title="Delete track"
@@ -141,6 +169,59 @@
 	.format-tab {
 		background-color: var(--ed-accent-soft);
 		color: var(--ed-accent);
+	}
+
+	.btn-pin {
+		flex-shrink: 0;
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid var(--ed-border);
+		border-radius: 6px;
+		background: var(--ed-bg-sunken);
+		color: var(--ed-text-muted);
+		cursor: pointer;
+		font-size: 13px;
+		opacity: 0.6;
+		filter: grayscale(1);
+		transition:
+			opacity 0.15s,
+			filter 0.15s,
+			background 0.15s,
+			border-color 0.15s,
+			box-shadow 0.15s,
+			transform 0.15s;
+	}
+
+	.btn-pin:hover {
+		opacity: 1;
+		filter: none;
+		border-color: var(--ed-text-muted);
+	}
+
+	.btn-pin.pinned {
+		opacity: 1;
+		filter: none;
+		color: var(--ed-accent);
+		border-color: var(--ed-accent);
+		background: var(--ed-accent-soft);
+		box-shadow:
+			0 1px 2px rgb(0 0 0 / 25%),
+			inset 0 -1px 0 rgb(0 0 0 / 15%);
+		transform: translateY(-1px);
+	}
+
+	.btn-pin.pinned:active {
+		transform: translateY(0);
+		box-shadow: inset 0 1px 2px rgb(0 0 0 / 25%);
+	}
+
+	.track-card:hover .btn-pin,
+	.track-card.selected .btn-pin {
+		opacity: 1;
 	}
 
 	.btn-delete {
