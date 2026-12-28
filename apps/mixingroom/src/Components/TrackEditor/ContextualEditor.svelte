@@ -8,6 +8,7 @@ Based on track type, loads the specific editor into view
 <script lang="ts">
 	import MetronomeTrackEditor from './Editors/MetronomeTrackEditor.svelte';
 	import TextTrackEditor from './Editors/TextTrackEditor.svelte';
+	import LyricTrackEditor from './Editors/Lyrics/LyricTrackEditor.svelte';
 	import MarkerCueDetails from './Editors/MarkerCueDetails.svelte';
 	import AudioTrackEditor from '@/Components/TrackEditor/Editors/AudioTrackEditor.svelte';
 	import { isAudioTrack } from '@shared/parsers/tracks/AudioTrack';
@@ -25,6 +26,8 @@ Based on track type, loads the specific editor into view
 		loading?: boolean;
 		onchange?: (track: Track, fields: [string]) => void;
 		onrevert?: () => void;
+		oncreated?: (track: Track) => void;
+		onsaved?: (track: Track) => void;
 		cueDurationMilliseconds?: number;
 	}
 
@@ -34,6 +37,8 @@ Based on track type, loads the specific editor into view
 		loading = $bindable(false), 
 		onchange,
 		onrevert,
+		oncreated,
+		onsaved,
 		cueDurationMilliseconds = 0,
 	}: Props = $props();
 
@@ -57,6 +62,7 @@ Based on track type, loads the specific editor into view
 				// Only drop the dirty flag when the save actually succeeded (editors return false on failure)
 				if (saved !== false) {
 					hasChanges = false;
+					onsaved?.(track);
 				}
 			});
 		} else {
@@ -64,17 +70,77 @@ Based on track type, loads the specific editor into view
 		}
 	}
 
-	let currentEditorRef: MetronomeTrackEditor | TextTrackEditor | null = $state(null);
+	let currentEditorRef: MetronomeTrackEditor | TextTrackEditor | LyricTrackEditor | null = $state(null);
+	let lyricMode = $state<'raw' | 'rich'>('raw');
+	let lyricSaving = $state(false);
+	let textConverting = $state(false);
+	let textCanClone = $state(false);
+	let lastEditorTrackId: number | null = null;
+
+	const isLyricEditor = $derived(track.format.toUpperCase() === 'LYRIC');
+	const isTextCloneable = $derived(track.format.toUpperCase() === 'TEXT');
+
+	$effect(() => {
+		if (track.id === lastEditorTrackId) return;
+		lastEditorTrackId = track.id;
+		lyricMode = 'raw';
+		textConverting = false;
+		textCanClone = false;
+	});
+
+	function setLyricMode(next: 'raw' | 'rich') {
+		if (currentEditorRef && 'setMode' in currentEditorRef) {
+			currentEditorRef.setMode(next);
+		}
+	}
+
+	function cloneToTimedLyric() {
+		if (currentEditorRef && 'convertToTimedLyric' in currentEditorRef) {
+			void currentEditorRef.convertToTimedLyric();
+		}
+	}
 </script>
 
 <div class="contextual-editor">
 	<!-- Top Bar -->
 	<div class="editor-top-bar">
 		<div class="track-header">
-			<span class="track-display"
-				>Track: <strong>{track.name}</strong>
-				<em>({track.type})</em></span
-			>
+			<strong class="track-name" title={track.name}>{track.name}</strong>
+			{#if isTextCloneable}
+				<button
+					type="button"
+					class="btn-clone"
+					disabled={textConverting || !textCanClone || loading}
+					title="Creates a new LYRIC track; the original text track stays."
+					onclick={cloneToTimedLyric}
+				>
+					Clone to Timed Lyric
+				</button>
+			{/if}
+			{#if isLyricEditor}
+				<div class="mode-toggle" role="group" aria-label="Lyric editor mode">
+					<button
+						type="button"
+						class={lyricMode === 'raw' ? 'active' : ''}
+						disabled={lyricSaving || loading}
+						aria-pressed={lyricMode === 'raw'}
+						title="Raw LRC text"
+						onclick={() => setLyricMode('raw')}
+					>
+						Text
+					</button>
+					<button
+						type="button"
+						class={lyricMode === 'rich' ? 'active' : ''}
+						disabled={lyricSaving || loading}
+						aria-pressed={lyricMode === 'rich'}
+						title="Timed line and word editing"
+						onclick={() => setLyricMode('rich')}
+					>
+						Advanced
+					</button>
+				</div>
+			{/if}
 		</div>
 		{#if !isGlobalCueTrack(track)}
 			<div class="button-group">
@@ -123,11 +189,24 @@ Based on track type, loads the specific editor into view
 		{:else if track.format === 'metronome'}
 			<!-- <MetronomeTrackEditor {track} {onchange} /> -->
 			 <b>Unsupported format</b>
-		{:else if track.format.toUpperCase() === 'LYRIC' || track.format.toUpperCase() === 'TAB' || track.format.toUpperCase() === 'TEXT'}
-			<TextTrackEditor 
+		{:else if track.format.toUpperCase() === 'LYRIC'}
+			<LyricTrackEditor
 				bind:this={currentEditorRef}
-				bind:track={track} 
-				{onchange} />
+				bind:track
+				bind:mode={lyricMode}
+				bind:saving={lyricSaving}
+				songDurationMilliseconds={cueDurationMilliseconds}
+				{onchange}
+			/>
+		{:else if track.format.toUpperCase() === 'TAB' || track.format.toUpperCase() === 'TEXT'}
+			<TextTrackEditor
+				bind:this={currentEditorRef}
+				bind:track
+				bind:converting={textConverting}
+				bind:canConvert={textCanClone}
+				songDurationMilliseconds={cueDurationMilliseconds}
+				{onchange}
+				{oncreated} />
 		{:else}
 			<div class="unsupported-format">
 				<p>Format <strong>{track.format}</strong> is not yet supported</p>
@@ -149,7 +228,7 @@ Based on track type, loads the specific editor into view
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 16px;
+		padding: 10px 16px;
 		border-bottom: 1px solid var(--ed-border);
 		background-color: var(--ed-bg-alt);
 		flex-shrink: 0;
@@ -157,24 +236,73 @@ Based on track type, loads the specific editor into view
 	}
 
 	.track-header {
-		font-size: 14px;
-		font-weight: 500;
-	}
-
-	.track-display {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 16px;
+		min-width: 0;
 	}
 
-	.track-display strong {
+	.track-name {
 		color: var(--ed-accent);
+		font-size: 14px;
+		font-weight: 600;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
-	.track-display em {
+	.btn-clone {
+		padding: 4px 10px;
+		border: 1px solid var(--ed-border);
+		border-radius: 4px;
+		background: var(--ed-bg);
 		color: var(--ed-text-muted);
-		font-style: normal;
-		font-weight: normal;
+		cursor: pointer;
+		font: inherit;
+		font-size: 12px;
+		flex-shrink: 0;
+	}
+
+	.btn-clone:hover:not(:disabled) {
+		color: var(--ed-accent);
+		border-color: var(--ed-accent);
+	}
+
+	.btn-clone:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	.mode-toggle {
+		display: inline-flex;
+		border: 1px solid var(--ed-border);
+		border-radius: 4px;
+		overflow: hidden;
+		flex-shrink: 0;
+	}
+
+	.mode-toggle button {
+		padding: 4px 10px;
+		border: 0;
+		background: var(--ed-bg);
+		color: var(--ed-text-muted);
+		cursor: pointer;
+		font: inherit;
+		font-size: 12px;
+	}
+
+	.mode-toggle button + button {
+		border-left: 1px solid var(--ed-border);
+	}
+
+	.mode-toggle button.active {
+		background: var(--ed-accent);
+		color: var(--ed-on-color);
+	}
+
+	.mode-toggle button:disabled {
+		cursor: default;
+		opacity: 0.6;
 	}
 
 	.button-group {

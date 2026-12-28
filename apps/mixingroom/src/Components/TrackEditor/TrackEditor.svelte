@@ -97,6 +97,12 @@
 		}
 	}
 
+	function handleTrackSaved(track: Track) {
+		if (selectedTrack?.id !== track.id) return;
+		originalTrack = JSON.parse(JSON.stringify(track));
+		hasChanges = false;
+	}
+
 	function handleDeleteTrack(trackId: number) {
 		if (confirm('Are you sure you want to delete this track?')) {
 			ondelete?.(trackId);
@@ -110,6 +116,13 @@
 
 	function handleAddTrack() {
 		showAddTrackModal = true;
+	}
+
+	function handleTrackCreated(track: Track) {
+		tracks = [...tracks, track];
+		selectedTrack = track;
+		originalTrack = JSON.parse(JSON.stringify(track));
+		hasChanges = false;
 	}
 
 	async function handleCreateTrack(
@@ -176,6 +189,8 @@
 				bind:loading={loading}
 				onchange={handleTrackChange}
 				onrevert={handleRevert}
+				oncreated={handleTrackCreated}
+				onsaved={handleTrackSaved}
 				cueDurationMilliseconds={songDurationMilliseconds}
 			/>
 		{:else}

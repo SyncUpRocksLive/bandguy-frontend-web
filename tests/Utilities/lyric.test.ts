@@ -17,12 +17,22 @@ test('Basic Error Handling', () => {
 	expect(() => lyricsParser('  \t\n\r\n')).toThrowError('Empty LRC Data');
 });
 
-test('Repeated line timestamps are rejected for every format', () => {
-	expect(() => lyricsParser('[00:07.75][00:07.75]{00:09.15,G}( I n t {00:10.51,A#dim}r o ) {00:12.44,C} {00:13.63,G}')).toThrowError(
-		/Repeated line timestamps are not supported/
-	);
-	expect(() => lyricsParser('[00:07.75][00:07.75]<00:09.15>Hello')).toThrowError(/Repeated line timestamps are not supported/);
-	expect(() => lyricsParser('[00:07.75][00:08.75] < > { }Hello')).toThrowError(/Repeated line timestamps/);
+test('Joined line timestamps are split before parsing', () => {
+	const lyric = lyricsParser('[00:07.75][00:08.75]Hello');
+
+	expect(lyric.lines.map((line) => [line.time, line.text])).toEqual([
+		[7750, ''],
+		[8750, 'Hello']
+	]);
+});
+
+test('Exact duplicate lines from a double paste are collapsed', () => {
+	const lyric = lyricsParser('[00:00.00]alpha\n[00:04.00]beta\n[00:00.00]alpha');
+
+	expect(lyric.lines.map((line) => [line.time, line.text])).toEqual([
+		[0, 'alpha'],
+		[4000, 'beta']
+	]);
 });
 
 test('Correct Type Detection', () => {

@@ -1,7 +1,10 @@
 <script lang="ts">
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
-	import { uploadFilesetData } from '@shared/services/syncuprocks/musician/Api';
+	import { createTrack, deleteTrack, uploadFilesetData } from '@shared/services/syncuprocks/musician/Api';
 	import { formatCodePoint, formatLyricCharacter, sanitizeLyrics, validateLyricLimits, validateLyrics } from '@shared/parsers/lyrics/LyricSanitizer';
+	import { fromPlainText } from '@shared/parsers/lyrics/LyricEdit';
+	import { serializeLyrics } from '@shared/parsers/lyrics/LrcWriter';
+	import { validateLyricEditorText } from '@shared/parsers/lyrics/LyricEditorValidation';
 	import { toast } from '@shared/ui/stores/Toasts.svelte';
 	import TrackMetadata from '@/Components/TrackEditor/TrackMetadata.svelte';
 	import { trackContentCache } from '@/Stores/TrackContentCache.svelte';
@@ -10,11 +13,19 @@
 	interface Props {
 		track: Track;
 		onchange?: (track: Track, fields: [string]) => void;
+		oncreated?: (track: Track) => void;
+		songDurationMilliseconds?: number;
+		converting?: boolean;
+		canConvert?: boolean;
 	}
 
 	let { 
 		track=$bindable(), 
-		onchange 
+		onchange,
+		oncreated,
+		songDurationMilliseconds = 0,
+		converting = $bindable(false),
+		canConvert = $bindable(false)
 	}: Props = $props();
 
 	let config = $derived(track.configuration ? JSON.parse(track.configuration) : {});
@@ -24,6 +35,11 @@
 	);
 	let isLoading = $state(false);
 	let error = $state<string | null>(null);
+	let convertError = $state<string | null>(null);
+
+	$effect(() => {
+		canConvert = textContent.trim().length > 0;
+	});
 
 	export function isStateValid(): [isValid: boolean, errorMessage: string] {
 		const data = textContent.trim();
@@ -205,6 +221,7 @@
 		const val = e.currentTarget.value;
 		console.log('Text content changed: ', val.length);
 		textContent = val;
+		convertError = null;
 		onchange?.(track, ['text']);
 	}
 
@@ -222,6 +239,66 @@
 	function handleRetry() {
 	}
 
+	export async function convertToTimedLyric() {
+		if (converting) return;
+
+		const source = sanitizeLyrics(textContent).text.trim();
+		if (!source) {
+			convertError = 'Content cannot be empty';
+			return;
+		}
+
+		converting = true;
+		convertError = null;
+
+		try {
+			const lyric = fromPlainText(source, songDurationMilliseconds);
+			const serialized = serializeLyrics(lyric);
+			const validation = validateLyricEditorText(serialized);
+			if (!validation.valid) {
+				convertError = validation.error;
+				toast.error(`Could not convert "${track.name}"`, validation.error);
+				return;
+			}
+
+			const request = {
+				songId: track.songId,
+				name: `${track.name} (timed)`,
+				type: track.type,
+				format: 'Lyric',
+				createdAtMsUtc: Date.now()
+			};
+			const created = await createTrack(request);
+			if (!created.ok) {
+				convertError = created.error.message;
+				toast.error(`Could not convert "${track.name}"`, convertError);
+				return;
+			}
+
+			const newTrack: Track = { ...request, id: created.value.id, name: created.value.name };
+			const blob = new Blob([validation.sanitizedText], { type: 'text/plain' });
+			const upload = await uploadFilesetData(newTrack, blob, { fileName: `${newTrack.name}.lrc` });
+
+			if (!upload.ok) {
+				await deleteTrack(newTrack.songId, newTrack.id);
+				convertError = upload.error.message;
+				toast.error(`Could not convert "${track.name}"`, convertError);
+				return;
+			}
+
+			newTrack.fileSetId = upload.value.filesetId;
+			newTrack.versionNumber = upload.value.versionNumber;
+			newTrack.fileSizeBytes = blob.size;
+			oncreated?.(newTrack);
+			toast.success(`Created timed lyric track "${newTrack.name}"`);
+		} catch (err) {
+			convertError = err instanceof Error ? err.message : 'Could not convert this track.';
+			toast.error(`Could not convert "${track.name}"`, convertError);
+		} finally {
+			converting = false;
+		}
+	}
+
 </script>
 
 <div class="text-editor">
@@ -236,6 +313,10 @@
 			<button class="retry-btn" onclick={handleRetry}>Retry</button>
 		</div>
 	{:else}
+		{#if convertError}
+			<p class="convert-error" role="alert">{convertError}</p>
+		{/if}
+
 		<div class="editor-section">
 			<h4>{track.format === 'lyric' ? 'Lyrics' : 'Tablature'}</h4> <!-- TODO: Add RealTime Validation display-->
 
@@ -271,6 +352,8 @@
 		flex-direction: column;
 		gap: 24px;
 		height: 100%;
+		min-height: 0;
+		overflow: hidden;
 	}
 
 	.editor-section {
@@ -282,6 +365,10 @@
 	.editor-section:first-child {
 		flex: 1;
 		min-height: 0;
+	}
+
+	.editor-section:last-child {
+		flex-shrink: 0;
 	}
 
 	.editor-section h4 {
@@ -309,7 +396,7 @@
 
 	.text-input {
 		flex: 1;
-		min-height: 300px;
+		min-height: 0;
 		padding: 12px;
 		border: 1px solid var(--ed-border);
 		border-radius: 4px;
@@ -318,7 +405,8 @@
 		line-height: 1.5;
 		background-color: var(--ed-bg-alt);
 		color: var(--ed-text);
-		resize: vertical;
+		overflow-y: auto;
+		resize: none;
 	}
 
 	.text-input:focus {
@@ -332,6 +420,11 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
+	}
+
+	.convert-error {
+		color: var(--ed-danger);
+		font-size: 12px;
 	}
 
 	.checkbox-label {

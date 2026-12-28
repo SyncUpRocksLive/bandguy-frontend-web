@@ -19,6 +19,15 @@ test('Normalises tabs and non-breaking spaces to a single space', () => {
 	expect(result.changed).toBe(true);
 });
 
+test('Normalises CR and CRLF to LF without joining lines', () => {
+	expect(sanitizeLyrics('[00:00.00]a\r\n[00:03.00]b').text).toBe('[00:00.00]a\n[00:03.00]b');
+	expect(sanitizeLyrics('[00:00.00]a\r[00:03.00]b').text).toBe('[00:00.00]a\n[00:03.00]b');
+});
+
+test('Splits a joined repeated line timestamp into separate lines', () => {
+	expect(sanitizeLyrics('[00:00.00]a[00:05.00]b').text).toBe('[00:00.00]a\n[00:05.00]b');
+});
+
 test('Strips characters that cannot appear in a song', () => {
 	const result = sanitizeLyrics('[00:07.75]<b>Rock</b> | "loud" \\ % ` ;');
 
@@ -77,7 +86,7 @@ test('Script payloads are stripped and cannot survive', () => {
 });
 
 test('Preserves LRC line times, word times and chord tokens', () => {
-	const input = '[00:07.75][00:09.15]<00:10.51>{00:12.44,A#dim}{00:13.63,C/G} Hello';
+	const input = '[00:07.75]<00:10.51>{00:12.44,A#dim}{00:13.63,C/G} Hello';
 	const result = sanitizeLyrics(input);
 
 	expect(result.text).toBe(input);
@@ -119,10 +128,10 @@ test('CRLF line endings are not reported as a change', () => {
 	expect(result.changed).toBe(false);
 });
 
-test('Strips carriage returns, leaving \\n as the only line break', () => {
+test('Normalises carriage returns so \n is the only line break', () => {
 	const result = sanitizeLyrics('[00:00.00]One\r\n[00:05.00]Two\r[00:09.00]Three');
 
-	expect(result.text).toBe('[00:00.00]One\n[00:05.00]Two[00:09.00]Three');
+	expect(result.text).toBe('[00:00.00]One\n[00:05.00]Two\n[00:09.00]Three');
 	expect(result.text).not.toContain('\r');
 	expect(result.strippedCharacters).toBe(0);
 	expect(result.changed).toBe(false);

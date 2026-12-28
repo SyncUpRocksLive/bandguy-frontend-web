@@ -39,7 +39,7 @@
  */
 
 import { firstLrcError, scanLrc, type LrcIssue } from './LrcGrammar';
-import { LRC_TOKEN_SOURCE, lyricMetadataLineRegex, lyricTokenRegex } from './LrcGrammar';
+import { LRC_TOKEN_SOURCE, lyricMetadataLineRegex, lyricTokenRegex, splitRepeatedLineTimes } from './LrcGrammar';
 
 /** Allowed LRC syntax characters. */
 const ALLOWED_LRC_CHARS = '[]{},:.';
@@ -207,12 +207,11 @@ export function isAllowedLyricCharacter(char: string): boolean {
 }
 
 /**
- * Carriage returns are removed, so `\n` is the only line break (CRLF and lone CR
- * both lose their `\r`). This is line-ending normalisation, not dropped content:
- * it is never counted in `strippedCharacters`.
+ * Normalises CRLF and lone CR to `\n`; line breaks are never dropped content, so
+ * this is not counted in `strippedCharacters`.
  */
 function normalizeLineEndings(input: string): string {
-	return input.replace(/\r/g, '');
+	return input.replace(/\r\n?/g, '\n');
 }
 
 export function sanitizeLyrics(input: string | null | undefined): LyricSanitizeResult {
@@ -295,11 +294,12 @@ export function sanitizeLyrics(input: string | null | undefined): LyricSanitizeR
 		column++;
 	}
 
-	// Trim each line and drop empty ones.
+	// Trim each line, drop empty ones, and split a joined paste at every line timestamp.
 	const text = sanitized
 		.split('\n')
 		.map((value) => value.trim())
 		.filter((value) => value.length > 0)
+		.flatMap(splitRepeatedLineTimes)
 		.join('\n');
 
 	return { text, strippedCharacters, normalizedCharacters, firstInvalid, changed: text !== normalized };

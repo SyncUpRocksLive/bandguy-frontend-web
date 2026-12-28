@@ -155,6 +155,17 @@ function sortLines(lines: Line[]) {
 	return lines.sort((a, b) => a.time - b.time);
 }
 
+/** Drops exact duplicates (same start and text), which are usually a double paste. */
+function dedupeLines(lines: Line[]): Line[] {
+	const seen = new Set<string>();
+	return lines.filter((line) => {
+		const key = `${line.time}\u0000${line.text}`;
+		if (seen.has(key)) return false;
+		seen.add(key);
+		return true;
+	});
+}
+
 /**
  * Parses a timestamp into milliseconds. Kept for callers that only need the
  * value; returns 0 for anything that is not a valid time (the parser itself
@@ -208,8 +219,8 @@ export function lyricsParser(lrc: string): Lyric {
 		result.lines.push(parseInlineLine(result, scannedLine.items, time.time, scannedLine.number, issues));
 	}
 
-	// Ensure all lines are in order
-	result.lines = sortLines(result.lines);
+	// Ensure all lines are in order, then drop accidental duplicate lines from a double paste.
+	result.lines = dedupeLines(sortLines(result.lines));
 
 	if (result.type === LyricFormatVersion.Basic) {
 		// Go through and adjust line durations. duration for legacy format is 95% of start

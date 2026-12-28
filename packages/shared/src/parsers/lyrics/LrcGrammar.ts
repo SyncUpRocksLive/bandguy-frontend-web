@@ -46,6 +46,48 @@ export function lyricTokenRegex(): RegExp {
 }
 
 /**
+ * Removes LRC time/chord tokens from text. Repeats until stable so fragments left by a
+ * malformed token cannot join into a new valid token after the first pass.
+ */
+export function stripLrcTokens(text: string): string {
+	let current = text;
+	for (let pass = 0; pass < 8; pass += 1) {
+		const next = current.replace(lyricTokenRegex(), '');
+		if (next === current) return current;
+		current = next;
+	}
+	return current;
+}
+
+const LINE_TIME_TOKEN = new RegExp(String.raw`\[` + TIME_SOURCE + String.raw`\]`, 'g');
+const METADATA_LINE_START = /^\[[A-Za-z][A-Za-z0-9 _-]*\s*:/;
+
+/**
+ * Splits paste artifacts like `[00:10.00]last line[00:00.00]first line` into separate
+ * lines. Multiple line timestamps on one line are otherwise a hard grammar error.
+ */
+export function splitRepeatedLineTimes(line: string): string[] {
+	if (METADATA_LINE_START.test(line)) return [line];
+
+	LINE_TIME_TOKEN.lastIndex = 0;
+	const matches = [...line.matchAll(LINE_TIME_TOKEN)];
+	if (matches.length < 2) return [line];
+
+	const segments: string[] = [];
+	let cursor = 0;
+	for (const match of matches) {
+		const index = match.index ?? 0;
+		const before = line.slice(cursor, index).trim();
+		if (before) segments.push(before);
+		cursor = index;
+	}
+
+	const tail = line.slice(cursor).trim();
+	if (tail) segments.push(tail);
+	return segments.length > 1 ? segments : [line];
+}
+
+/**
  * Tokenizer used for classification. Capture groups:
  * 1 line time, 2 angle time, 3 angle chord, 4 brace time, 5 brace chord.
  */
@@ -185,10 +227,10 @@ export function parseLrcTime(text: string): number | null {
 
 /** Formats milliseconds as `mm:ss.xx` (the canonical LRC form). */
 export function formatLrcTime(ms: number): string {
-	const total = Math.max(0, Math.round(ms));
-	const minutes = Math.floor(total / 60000);
-	const seconds = Math.floor((total % 60000) / 1000);
-	const hundredths = Math.round((total % 1000) / 10);
+	const totalHundredths = Math.max(0, Math.round(ms / 10));
+	const minutes = Math.floor(totalHundredths / 6000);
+	const seconds = Math.floor((totalHundredths % 6000) / 100);
+	const hundredths = totalHundredths % 100;
 	return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`;
 }
 

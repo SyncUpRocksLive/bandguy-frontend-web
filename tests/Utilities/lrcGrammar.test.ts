@@ -40,6 +40,12 @@ test('formatLrcTime round-trips with parseLrcTime', () => {
 	expect(parseLrcTime(formatLrcTime(192340))).toBe(192340);
 });
 
+test('formatLrcTime carries hundredths into seconds instead of writing .100', () => {
+	expect(formatLrcTime(1999)).toBe('00:02.00');
+	expect(formatLrcTime(9999)).toBe('00:10.00');
+	expect(formatLrcTime(59999)).toBe('01:00.00');
+});
+
 test('fraction-less line times are a real time, not 0', () => {
 	const lyric = lyricsParser('[00:07]Hello\n[00:12]World');
 	expect(lyric.lines[0].time).toBe(7000);
@@ -128,20 +134,13 @@ test('unknown metadata tags and bad values are warnings, not failures', () => {
 	expect(lyric.meta?.length).toBeUndefined();
 });
 
-test('repeated line timestamps are rejected with a position', () => {
-	let error: unknown;
-	try {
-		lyricsParser('[00:07.75][00:07.75]Hello');
-	} catch (err) {
-		error = err;
-	}
+test('a joined repeated line timestamp is split into two lines', () => {
+	const lyric = lyricsParser('[00:07.75][00:07.75]Hello');
 
-	expect(error).toBeInstanceOf(LrcParseError);
-	const parseError = error as LrcParseError;
-	expect(parseError.code).toBe('repeated-line-time');
-	expect(parseError.line).toBe(1);
-	expect(parseError.column).toBe(11);
-	expect(parseError.message).toMatch(/duplicate the line instead/);
+	expect(lyric.lines.map((line) => [line.time, line.text])).toEqual([
+		[7750, ''],
+		[7750, 'Hello']
+	]);
 });
 
 test('malformed time tokens are rejected with a position', () => {
