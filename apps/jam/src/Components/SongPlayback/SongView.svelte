@@ -3,6 +3,7 @@
 	import { syncStore } from "@/Stores/SyncStore.svelte";
 	import type { Song } from "@shared/services/syncuprocks/musician/Types";
 	import BasicLyricViewer from "./BasicLyricViewer.svelte";
+	import StaticTextViewer from "./StaticTextViewer.svelte";
 	import CueTrackBar from "./CueTrackBar.svelte";
 
 	interface Props {
@@ -45,6 +46,13 @@
 							tick={$syncStore.playbackTimeMilliseconds}
 						/>
 					{/if}
+				{:else if !track.loading && track.data?.type === "text"}
+					<StaticTextViewer
+						text={track.data.content}
+						track={meta}
+						cueMarkers={$syncStore.currentSongMarkers ?? []}
+						tick={$syncStore.playbackTimeMilliseconds}
+					/>
 				{/if}
 			</div>
 		{/each}

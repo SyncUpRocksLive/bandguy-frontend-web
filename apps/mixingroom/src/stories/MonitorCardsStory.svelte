@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CueMonitorCard from '@/Components/Monitor/CueMonitorCard.svelte';
 	import LyricMonitorCard from '@/Components/Monitor/LyricMonitorCard.svelte';
+	import StaticTextMonitorCard from '@/Components/Monitor/StaticTextMonitorCard.svelte';
 	import { lyricsParser } from '@shared/parsers/lyrics/LyricsFileParser';
 	import type { CueMarker } from '@shared/parsers/tracks/MarkerCueTrack';
 	import { TrackType, type Track } from '@shared/services/syncuprocks/musician/Types';
@@ -31,6 +32,31 @@
 		type: TrackType.Player,
 		format: 'Lyric',
 		createdAtMsUtc: 0
+	};
+
+	// Invented words only - this is a format demo, not a real song.
+	const staticText = [
+		'It is a test line',
+		'Another made up line',
+		'hello world',
+		'End of the test',
+		'A different made up line',
+		'One more test line',
+		'end of the demo',
+		'Last invented line'
+	].join('\n');
+
+	const staticTrack: Track = {
+		id: 2,
+		songId: 1,
+		name: 'Static lyrics',
+		type: TrackType.Player,
+		format: 'Text',
+		createdAtMsUtc: 0,
+		configuration: JSON.stringify({
+			cueLines: { intro: 1, verse: 3, chorus: 6 },
+			cuePrerollMs: { verse: 500, chorus: 1_100 }
+		})
 	};
 
 	const markers: CueMarker[] = [
@@ -71,8 +97,8 @@
 			<p class="eyebrow">Mixing room · monitor cards</p>
 			<h2>Song Monitor cards</h2>
 			<p class="caption">
-				The audio card is not shown here (it owns a real element). These are the cue and lyric cards the dock
-				renders while you edit another track. Synthetic lyric text only.
+				The audio card is not shown here (it owns a real element). These are the cue, lyric, and static-text cards
+				the dock renders while you edit another track. Synthetic lyric text only.
 			</p>
 		</div>
 		<div class="transport">
@@ -97,6 +123,15 @@
 		<div class="card">
 			<h3>Lyrics</h3>
 			<LyricMonitorCard {track} positionMs={tick} lyrics={lyrics} onSeek={(time) => (tick = time)} />
+		</div>
+		<div class="card">
+			<h3>Static lyrics</h3>
+			<StaticTextMonitorCard
+				cueMarkers={markers}
+				positionMs={tick}
+				text={staticText}
+				track={staticTrack}
+			/>
 		</div>
 	</div>
 </div>

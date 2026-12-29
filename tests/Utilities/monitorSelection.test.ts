@@ -25,14 +25,14 @@ test('defaults unmute every monitorable track in list order', () => {
 	expect(monitorSelection.pinnedIds).toEqual([lyric.id, cue.id, audio.id]);
 });
 
-test('static text and tab tracks stay out of the monitor set', () => {
+test('static text and tab tracks join the monitor set', () => {
 	const text = track(1, 'Text');
 	const tab = track(2, 'Tab');
 	const lyric = track(3, 'Lyric');
 
 	monitorSelection.ensureDefaults([text, tab, lyric]);
 
-	expect(monitorSelection.pinnedIds).toEqual([lyric.id]);
+	expect(monitorSelection.pinnedIds).toEqual([text.id, tab.id, lyric.id]);
 });
 
 test('defaults are applied once, so a user mute is not undone', () => {

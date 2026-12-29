@@ -3,11 +3,13 @@
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { isAudioTrack } from '@shared/parsers/tracks/AudioTrack';
 	import {
+		isGlobalCueTrack,
 		isMarkerCueTrack,
 		parseMarkerCueConfiguration,
 		type CueMarker,
 		type MarkerCueTrack
 	} from '@shared/parsers/tracks/MarkerCueTrack';
+	import { isStaticTextTrack } from '@shared/parsers/tracks/TextTrack';
 	import { formatPosition } from '@shared/display/CueTime';
 	import { isMonitorableTrack, monitorSelection } from '@/Stores/MonitorSelection.svelte';
 	import { songPlayback } from '@/Stores/SongPlayback.svelte';
@@ -15,6 +17,7 @@
 	import AudioMonitorCard from './AudioMonitorCard.svelte';
 	import CueMonitorCard from './CueMonitorCard.svelte';
 	import LyricMonitorCard from './LyricMonitorCard.svelte';
+	import StaticTextMonitorCard from './StaticTextMonitorCard.svelte';
 
 	interface Props {
 		tracks: Track[];
@@ -40,9 +43,21 @@
 		return parsed.ok ? parsed.value.markers : [];
 	}
 
+	const globalCueMarkers = $derived.by(() => {
+		const cueTrack = tracks.find(isGlobalCueTrack);
+		return cueTrack ? cueMarkersFor(cueTrack) : [];
+	});
+
 	const lyricKey = $derived(
 		pinnedTracks
 			.filter((track) => track.format?.toUpperCase() === 'LYRIC')
+			.map((track) => `${track.id}:${track.fileSetId}:${track.versionNumber}`)
+			.join('|')
+	);
+
+	const textKey = $derived(
+		pinnedTracks
+			.filter(isStaticTextTrack)
 			.map((track) => `${track.id}:${track.fileSetId}:${track.versionNumber}`)
 			.join('|')
 	);
@@ -53,10 +68,13 @@
 
 	$effect(() => {
 		lyricKey;
+		textKey;
 		untrack(() => {
 			for (const track of pinnedTracks) {
 				if (track.format?.toUpperCase() === 'LYRIC' && track.fileSetId) {
 					void trackContentCache.getLyrics(track);
+				} else if (isStaticTextTrack(track) && track.fileSetId) {
+					void trackContentCache.getText(track);
 				}
 			}
 		});
@@ -166,6 +184,12 @@
 										{track}
 										positionMs={songPlayback.positionMs}
 										onSeek={seekTo}
+									/>
+								{:else if isStaticTextTrack(track)}
+									<StaticTextMonitorCard
+										{track}
+										cueMarkers={globalCueMarkers}
+										positionMs={songPlayback.positionMs}
 									/>
 								{/if}
 							</div>

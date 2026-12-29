@@ -29,6 +29,8 @@ Based on track type, loads the specific editor into view
 		oncreated?: (track: Track) => void;
 		onsaved?: (track: Track) => void;
 		cueDurationMilliseconds?: number;
+		onsavetrack?: (track: Track) => Promise<boolean>;
+		cueTrack?: MarkerCueTrack;
 	}
 
 	let { 
@@ -40,6 +42,8 @@ Based on track type, loads the specific editor into view
 		oncreated,
 		onsaved,
 		cueDurationMilliseconds = 0,
+		onsavetrack,
+		cueTrack,
 	}: Props = $props();
 
 	function handleSave() {
@@ -206,6 +210,8 @@ Based on track type, loads the specific editor into view
 				bind:converting={textConverting}
 				bind:canConvert={textCanClone}
 				songDurationMilliseconds={cueDurationMilliseconds}
+				{onsavetrack}
+				{cueTrack}
 				{onchange}
 				{oncreated} />
 		{:else}

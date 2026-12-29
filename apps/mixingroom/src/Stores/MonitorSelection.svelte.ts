@@ -1,9 +1,10 @@
 import { isGlobalCueTrack } from '@shared/parsers/tracks/MarkerCueTrack';
+import { STATIC_TEXT_FORMATS } from '@shared/parsers/tracks/TextTrack';
 import type { Track } from '@shared/services/syncuprocks/musician/Types';
 
-const MONITORABLE_FORMATS = new Set(['AUDIO', 'LYRIC', 'MARKERCUE']);
+const MONITORABLE_FORMATS = new Set(['AUDIO', 'LYRIC', 'MARKERCUE', ...STATIC_TEXT_FORMATS]);
 
-/** Static text/tab tracks have no playhead-driven view, so they never join the monitor. */
+/** The global cue track is the timeline itself, not a monitor card. */
 export function isMonitorableTrack(track: Pick<Track, 'format' | 'type'>): boolean {
 	return !isGlobalCueTrack(track) && MONITORABLE_FORMATS.has((track.format ?? '').toUpperCase());
 }

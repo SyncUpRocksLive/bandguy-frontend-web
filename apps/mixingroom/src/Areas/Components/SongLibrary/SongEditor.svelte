@@ -7,7 +7,7 @@
 	import type { Song, Track } from '@shared/services/syncuprocks/musician/Types';
 	import { tick, untrack } from 'svelte';
 	import { router } from '@/Router.svelte';
-	import { isMarkerCueTrack, asMarkerCueTrack } from '@shared/parsers/tracks/MarkerCueTrack';
+	import { appendEditorTrack, hydrateEditorTracks, replaceEditorTrack, sortEditorTracks } from '@shared/parsers/tracks/TrackList';
 	import { LogObject } from '@shared/services/Logger';
 	import { monitorSelection } from '@/Stores/MonitorSelection.svelte';
 	import { songPlayback } from '@/Stores/SongPlayback.svelte';
@@ -31,27 +31,6 @@
 	let editDuration = $state(0);
 
 	// Initialize: Fetch song and tracks
-
-	function sortFilterTracks(tracks: Track[]): Track[] {
-		// Convert API tracks to track overrides for local editing, if necessary
-		const newTracks = tracks.map((track) => {
-			if (isMarkerCueTrack(track)) return asMarkerCueTrack(track);
-			return track;
-		})
-		.filter((v): v is Track => !!v)
-		.sort((a, b) => {
-			// Marker track should be first if present
-			const aIsMarker = isMarkerCueTrack(a);
-			const bIsMarker = isMarkerCueTrack(b);
-			if (aIsMarker && !bIsMarker) return -1;
-			if (!aIsMarker && bIsMarker) return 1;
-
-			// Otherwise sort by ID if multiple tracks of same type exist
-			return a.id - b.id;
-		});
-
-		return newTracks;
-	}
 
 	async function loadSong() {
 		monitorSelection.reset();
@@ -100,7 +79,7 @@
 			} else {
 				LogObject('info', 'Tracks loaded - parsing & sorting tracks:', songData.tracks);
 				
-				const newTracks = sortFilterTracks(songData.tracks);
+				const newTracks = hydrateEditorTracks(songData.tracks);
 
 				LogObject('info', `SongEditor::loadSong() Tracks after processing:`, newTracks);
 				tracks = newTracks;
@@ -150,7 +129,7 @@
 				return false;
 			}
 
-			tracks = sortFilterTracks(tracks.map(existing => existing.id === result.value.id ? result.value : existing));
+			tracks = replaceEditorTrack(tracks, result.value);
 			return true;
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to save track';
@@ -212,7 +191,7 @@
 
 			console.log('SongEditor::handleCreateTrack() Track created successfully, combined new track:', finalNewTrack);
 
-			tracks = sortFilterTracks([...tracks, finalNewTrack]);
+			tracks = appendEditorTrack(tracks, finalNewTrack);
 
 			if (audioFile) {
 				onProgress?.('Uploading audio', 0);
@@ -229,7 +208,7 @@
 				finalNewTrack.fileSetId = upload.value.filesetId;
 				finalNewTrack.versionNumber = upload.value.versionNumber;
 				finalNewTrack.fileSizeBytes = audioFile.size;
-				tracks = sortFilterTracks([...tracks]);
+				tracks = sortEditorTracks([...tracks]);
 			}
 
 			updateRouteOnNewSong();

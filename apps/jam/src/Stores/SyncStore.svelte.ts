@@ -11,11 +11,13 @@ import {
 	parseMarkerCueConfiguration,
 	type CueMarker
 } from '@shared/parsers/tracks/MarkerCueTrack';
+import { isStaticTextTrack } from '@shared/parsers/tracks/TextTrack';
 
 /** Support types of track data */
 export type TrackData =
 	| { type: 'audio' | 'binary'; content: Blob }
 	| { type: 'lyrics'; content: Lyric }
+	| { type: 'text'; content: string }
 	| { type: 'none'; content: undefined };
 
 /** Used for loading the track data */
@@ -158,6 +160,8 @@ function createSyncStore() {
 		try {
 			if (track.format === 'Lyric') {
 				trackState.data = { type: 'lyrics', content: lyricsParser(await blob.text()) };
+			} else if (isStaticTextTrack(track)) {
+				trackState.data = { type: 'text', content: await blob.text() };
 			} else {
 				trackState.error = `Unsupported format ${track.format}`;
 			}

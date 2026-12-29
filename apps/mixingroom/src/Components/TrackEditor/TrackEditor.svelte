@@ -222,6 +222,8 @@
 				onrevert={handleRevert}
 				oncreated={handleTrackCreated}
 				onsaved={handleTrackSaved}
+				onsavetrack={onsavetrack}
+				cueTrack={primaryMarkerCueTrack}
 				cueDurationMilliseconds={songDurationMilliseconds}
 			/>
 		{:else}
