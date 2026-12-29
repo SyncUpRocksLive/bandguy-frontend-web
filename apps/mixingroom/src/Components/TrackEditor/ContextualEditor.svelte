@@ -11,7 +11,9 @@ Based on track type, loads the specific editor into view
 	import LyricTrackEditor from './Editors/Lyrics/LyricTrackEditor.svelte';
 	import MarkerCueDetails from './Editors/MarkerCueDetails.svelte';
 	import AudioTrackEditor from '@/Components/TrackEditor/Editors/AudioTrackEditor.svelte';
+	import TrackTagsInput from './TrackTagsInput.svelte';
 	import { isAudioTrack } from '@shared/parsers/tracks/AudioTrack';
+	import { writeTrackTags } from '@shared/parsers/tracks/TrackTags';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { type MarkerCueTrack,
 		isGlobalCueTrack,
@@ -62,9 +64,24 @@ Based on track type, loads the specific editor into view
 			}
 
 			console.log('ContextualEditor: Save invoked...');
-			void Promise.resolve(currentEditorRef.save()).then((saved: boolean | void) => {
+			void Promise.resolve(currentEditorRef.save()).then(async (saved: boolean | void) => {
 				// Only drop the dirty flag when the save actually succeeded (editors return false on failure)
+				if (saved === false) return;
+
+				// The lyric editor saves file bytes only, so persist configuration (tags) separately.
+				if (tagsDirty && onsavetrack && !await onsavetrack(track)) {
+					toast.error(`Could not save tags for "${track.name}"`, 'The track tags were not saved.');
+					return;
+				}
+
+				tagsDirty = false;
+				hasChanges = false;
+				onsaved?.(track);
+			});
+		} else if (onsavetrack) {
+			void onsavetrack(track).then((saved) => {
 				if (saved !== false) {
+					tagsDirty = false;
 					hasChanges = false;
 					onsaved?.(track);
 				}
@@ -74,12 +91,26 @@ Based on track type, loads the specific editor into view
 		}
 	}
 
+	function handleTagsChange(tags: string[]) {
+		const configuration = writeTrackTags(track.configuration, tags);
+		if (configuration === track.configuration) return;
+
+		track.configuration = configuration;
+		tagsDirty = true;
+		if (isMarkerCueTrack(track)) {
+			(track as MarkerCueTrack).hasChanges = true;
+		} else {
+			onchange?.(track, ['configuration']);
+		}
+	}
+
 	let currentEditorRef: MetronomeTrackEditor | TextTrackEditor | LyricTrackEditor | null = $state(null);
 	let lyricMode = $state<'raw' | 'rich'>('raw');
 	let lyricSaving = $state(false);
 	let textConverting = $state(false);
 	let textCanClone = $state(false);
 	let lastEditorTrackId: number | null = null;
+	let tagsDirty = $state(false);
 
 	const isLyricEditor = $derived(track.format.toUpperCase() === 'LYRIC');
 	const isTextCloneable = $derived(track.format.toUpperCase() === 'TEXT');
@@ -91,6 +122,7 @@ Based on track type, loads the specific editor into view
 		lyricMode = 'raw';
 		textConverting = false;
 		textCanClone = false;
+		tagsDirty = false;
 	});
 
 	function setLyricMode(next: 'raw' | 'rich') {
@@ -160,7 +192,7 @@ Based on track type, loads the specific editor into view
 						🎧 {monitorSelection.isPinned(track.id) ? 'In monitor' : 'Muted'}
 					</button>
 				{/if}
-				{#if !isMarkerCueTrack(track) && !isAudioTrack(track)}
+				{#if !isMarkerCueTrack(track)}
 					<button
 						class="btn btn-secondary"
 						disabled={!hasChanges || loading}
@@ -181,6 +213,8 @@ Based on track type, loads the specific editor into view
 			</div>
 		{/if}
 	</div>
+
+	<TrackTagsInput {track} disabled={loading} onchange={handleTagsChange} />
 
 	<!-- Content Area (Format-specific editor) -->
 	<div class="editor-content">

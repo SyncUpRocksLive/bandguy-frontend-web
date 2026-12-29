@@ -32,6 +32,7 @@
 	let textContent = $state('');
 	let draft = $state<Lyric | null>(null);
 	let draftDirty = $state(false);
+	let textDirty = $state(false);
 	let isLoading = $state(false);
 	let error = $state<string | null>(null);
 	let modeError = $state<string | null>(null);
@@ -72,6 +73,12 @@
 			return false;
 		}
 
+		// A tag/configuration-only save must not create another file version.
+		if (!textDirty) {
+			textContent = validation.sanitizedText;
+			return true;
+		}
+
 		saving = true;
 		error = null;
 
@@ -87,6 +94,7 @@
 			track.versionNumber = result.value.versionNumber;
 			textContent = validation.sanitizedText;
 			draftDirty = false;
+			textDirty = false;
 			trackContentCache.invalidate(track);
 			return true;
 		} catch (err) {
@@ -123,6 +131,7 @@
 		const cleaned = serializeLyrics(parsed.value);
 		if (cleaned !== textContent) {
 			textContent = cleaned;
+			textDirty = true;
 			onchange?.(track, ['text']);
 		}
 
@@ -137,6 +146,7 @@
 			const serialized = serializeLyrics(draft);
 			if (serialized !== textContent) {
 				textContent = serialized;
+				textDirty = true;
 				onchange?.(track, ['text']);
 			}
 		}
@@ -146,12 +156,14 @@
 
 	function handleRawInput(event: Event & { currentTarget: HTMLTextAreaElement }) {
 		textContent = event.currentTarget.value;
+		textDirty = true;
 		onchange?.(track, ['text']);
 	}
 
 	function handleDraftChange(next: Lyric) {
 		draft = next;
 		draftDirty = true;
+		textDirty = true;
 		onchange?.(track, ['text']);
 	}
 
@@ -191,6 +203,7 @@
 				mode = 'raw';
 				draft = null;
 				draftDirty = false;
+				textDirty = false;
 				modeError = null;
 				textContent = '';
 			}

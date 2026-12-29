@@ -195,8 +195,10 @@
 		primaryCueTrack={primaryMarkerCueTrack}
 		durationMilliseconds={songDurationMilliseconds}
 		showDetails={selectedTrack !== null && selectedTrack.format === MARKER_CUE_TRACK_FORMAT}
+		originalConfiguration={originalTrack?.format === MARKER_CUE_TRACK_FORMAT ? originalTrack.configuration : undefined}
 		oncreate={oncreatetrack}
 		onsave={onsavetrack}
+		onsaved={handleTrackSaved}
 	/>
 
 	<div class="editor-layout">

@@ -8,14 +8,17 @@
 		type CueMarker
 	 } from '@shared/parsers/tracks/MarkerCueTrack';
 	import { LogError, LogInfo } from '@shared/services/Logger';
+	import { readTrackTags, writeTrackTags } from '@shared/parsers/tracks/TrackTags';
 	import { songPlayback } from '@/Stores/SongPlayback.svelte';
 
 	interface Props {
 		primaryCueTrack: MarkerCueTrack | undefined;
 		durationMilliseconds: number;
 		showDetails?: boolean;
+		originalConfiguration?: string;
 		oncreate?: (track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>) => Promise<boolean> | boolean | void;
 		onsave?: (track: Track) => Promise<boolean>;
+		onsaved?: (track: Track) => void;
 	}
 
 	// The song is the timeline: an audio track may start late or end early (offsets), so it must not define the
@@ -24,8 +27,10 @@
 		primaryCueTrack,
 		durationMilliseconds,
 		showDetails = false,
+		originalConfiguration,
 		oncreate,
-		onsave
+		onsave,
+		onsaved
 	}: Props = $props();
 
 	let markers = $derived.by(() => primaryCueTrack?.markers ?? []);
@@ -241,8 +246,9 @@
 
 	function discardChanges() {
 		if (!primaryCueTrack) return;
-		// Reset markers to the original configuration from the primary cue track
-		const result = parseMarkerCueConfiguration(primaryCueTrack.configuration);
+		// Restore the whole configuration so tag edits are discarded with the markers.
+		const configuration = originalConfiguration ?? primaryCueTrack.configuration;
+		const result = parseMarkerCueConfiguration(configuration);
 		if (!result.ok) {
 			error = result.error;
 			return;
@@ -250,6 +256,7 @@
 
 		const sorted = [...result.value.markers].sort((a, b) => a.timeMs - b.timeMs);
 		primaryCueTrack.markers.splice(0, primaryCueTrack.markers.length, ...sorted);
+		primaryCueTrack.configuration = configuration;
 
 		primaryCueTrack.hasChanges = false;
 		error = null;
@@ -262,16 +269,22 @@
 		error = null;
 		try {
 
+			const configuration = writeTrackTags(
+				serializeMarkerCueConfiguration(markers),
+				readTrackTags(primaryCueTrack.configuration)
+			);
 			const updatedTrack = {
 				...primaryCueTrack,
-				configuration: serializeMarkerCueConfiguration(markers)
+				configuration
 			};
 
 			//console.table(primaryCueTrack);
 			//console.table(primaryCueTrack.markers);
 			//console.table(updatedTrack);
 			if (await onsave(updatedTrack)) {
+				primaryCueTrack.configuration = configuration;
 				primaryCueTrack.hasChanges = false;
+				onsaved?.(updatedTrack);
 			} else {
 				error = 'Unable to save Marker/Cue changes.';
 			}
