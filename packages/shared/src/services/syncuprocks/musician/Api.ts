@@ -152,6 +152,12 @@ export const saveSetsOverview = async (setId: number, setlistSongs: SongOverview
  * Fetches the overview list of songs for the signed-in musician.
  * @returns
  */
+/** Direct download URL for the server-built song archive. */
+export const getSongExportUrl = (songId: number): string => `/api/musician/songs/${songId}/export`;
+
+/** Direct download URL for the server-built setlist archive. */
+export const getSetlistExportUrl = (setlistId: number): string => `/api/musician/sets/${setlistId}/export`;
+
 export const getSongsOverview = async () : Promise<Result<SongOverview[]>> => {
 	const response = await fetch(`/api/musician/songs/overview`, { method: "GET", headers: { "Content-Type": "application/json" }});
 	let error = await checkHttpResponse(response, `fetching songs overview`);

@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { auth } from "@shared/ui/stores/Auth.svelte";
-	import { deleteSet, getSetsOverview, saveSet, saveSetsOverview } from "@shared/services/syncuprocks/musician/Api";
+	import { deleteSet, getSetlistExportUrl, getSetsOverview, saveSet, saveSetsOverview } from "@shared/services/syncuprocks/musician/Api";
 	import type { SetOverview } from "@shared/services/syncuprocks/musician/Types";
 	import BasicTableEdit, { type TableConfig } from "@/Components/BasicTableEdit.svelte";
 	import Upload from "./Components/Setlist/Upload.svelte";
+	import { downloadArchive } from "./Components/Download";
 	import { router } from "@/Router.svelte";
 	import SongEditor from "./Components/Setlist/SongEditor.svelte";
 	
@@ -259,6 +260,11 @@
 		router.navigate('Setlists', [`${item.id}`]);
 	}
 
+	function handleTableExport(item: SetOverview) {
+		if (item.id <= 0) return;
+		downloadArchive(getSetlistExportUrl(item.id));
+	}
+
 </script>
 
 <div class="setlist-library">
@@ -270,7 +276,7 @@
 	{:else}
 		<section class="setlist-header">
 			<div class="upload-section">
-				<Upload />
+				<Upload onimported={fetchSets} />
 			</div>
 		</section>
 
@@ -288,6 +294,7 @@
 			oncancel={handleTableCancel}
 			onclone={handleTableClone}
 			onopen={handleTableOpen}
+			onexport={handleTableExport}
 		/>
 	{/if}
 </div>

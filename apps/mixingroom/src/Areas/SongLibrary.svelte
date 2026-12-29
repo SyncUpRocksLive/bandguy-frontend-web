@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { auth } from "@shared/ui/stores/Auth.svelte";
 	import { msToHMS } from "@shared/display/DisplayHelpers";
-	import { deleteSong, getSongsOverview } from "@shared/services/syncuprocks/musician/Api";
+	import { deleteSong, getSongExportUrl, getSongsOverview } from "@shared/services/syncuprocks/musician/Api";
 	import type { SongOverview } from "@shared/services/syncuprocks/musician/Types";
 	import BasicTableEdit, { type TableConfig } from "@/Components/BasicTableEdit.svelte";
 	import { router } from "@/Router.svelte";
 	import SongEditor from "./Components/SongLibrary/SongEditor.svelte";
+	import Upload from "./Components/SongLibrary/Upload.svelte";
+	import { downloadArchive } from "./Components/Download";
 
 	let tableRef: BasicTableEdit;
 	let songs: SongOverview[] = [];
@@ -119,6 +121,11 @@
 		router.navigate('SongLibrary', [`${item.id}`]);
 	}
 
+	function handleTableExport(item: SongOverview) {
+		if (item.id <= 0) return;
+		downloadArchive(getSongExportUrl(item.id));
+	}
+
 </script>
 
 <div class="setlist-library">
@@ -128,6 +135,10 @@
 			songId={Number.isInteger(+router.route.params[0]) ? parseInt(router.route.params[0], 10) : undefined} 
 		/>
 	{:else}
+	<section class="song-library-header">
+		<Upload onimported={fetchSongs} />
+	</section>
+
 	<BasicTableEdit
 		bind:this={tableRef}
 		bind:items={songs}
@@ -138,6 +149,7 @@
 		oncreate={handleTableCreate}
 		ondelete={handleTableDelete}
 		onopen={handleTableOpen}
+		onexport={handleTableExport}
 	/>
 	{/if}
 </div>
@@ -149,6 +161,11 @@
 		height: 100%;
 		padding: 0 2rem;
 		margin: 0;
+	}
+
+	.song-library-header {
+		flex-shrink: 0;
+		margin-bottom: 1.5rem;
 	}
 
 </style>

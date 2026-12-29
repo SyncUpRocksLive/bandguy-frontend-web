@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	export type IconName = 'edit' | 'save' | 'cancel' | 'clone' | 'open' | 'delete';
+	export type IconName = 'edit' | 'save' | 'cancel' | 'clone' | 'open' | 'delete' | 'download';
 </script>
 
 <script lang="ts">
@@ -45,6 +45,10 @@
 		<path d="M19 6l-1 14H6L5 6" />
 		<path d="M10 11v6" />
 		<path d="M14 11v6" />
+	{:else if name === 'download'}
+		<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+		<path d="m7 10 5 5 5-5" />
+		<path d="M12 15V3" />
 	{/if}
 </svg>
 

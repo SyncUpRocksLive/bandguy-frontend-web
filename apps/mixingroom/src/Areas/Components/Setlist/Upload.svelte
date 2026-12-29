@@ -1,4 +1,10 @@
 <script lang="ts">
+  interface Props {
+    onimported?: () => void;
+  }
+
+  let { onimported }: Props = $props();
+
   let fileInput: HTMLInputElement;
   let isDragging: boolean = false;
   
@@ -49,6 +55,7 @@
       // Handle non-200 responses (404, 500, etc.)
       if (xhr.status >= 200 && xhr.status < 300) {
         status = "success";
+        onimported?.();
         resetAfterDelay();
       } else {
         let message = `Error ${xhr.status}: ${xhr.statusText || 'Upload failed'}`;

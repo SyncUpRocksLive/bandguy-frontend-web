@@ -42,6 +42,7 @@
 		oncancel?: (item: T) => void;
 		onclone?: (item: T) => void;
 		onopen?: (item: T) => void;
+		onexport?: (item: T) => void;
 	}
 
 	let {
@@ -56,7 +57,8 @@
 		onsave,
 		oncancel,
 		onclone,
-		onopen
+		onopen,
+		onexport
 	}: Props<any> = $props();
 
 	// Internal state
@@ -276,6 +278,13 @@
 										onclick={(e) => { e.stopPropagation(); onopen(item); }}
 										title="Open"
 										aria-label="Open"><Icon name="open" /></button>
+								{/if}
+								{#if onexport}
+									<button
+										class="btn-small btn-edit"
+										onclick={(e) => { e.stopPropagation(); onexport(item); }}
+										title="Export"
+										aria-label="Export"><Icon name="download" /></button>
 								{/if}
 							{/if}
 						</div>
