@@ -1,6 +1,11 @@
 import type { ApiResponseBase } from "@shared/services/syncuprocks/Types";
 import type { MusicianCurrentUsage, MusicianPlan, SetComplete, SetOverview, Song, SongOverview, Track } from "@shared/services/syncuprocks/musician/Types";
 import { LogError } from "@shared/services/Logger";
+import {
+	MAX_SONG_CONFIGURATION_BYTES,
+	MAX_TRACK_CONFIGURATION_BYTES,
+	validateConfigurationSize
+} from "@shared/parsers/ConfigurationLimits";
 
 export type Result<T, E = Error> = 
   | { ok: true; value: T } 
@@ -229,6 +234,14 @@ export const deleteSong = async (songId: number) : Promise<Result<void>> => {
  * @returns 
  */
 export const saveTrack = async (songId: number, track: Track) : Promise<Result<Track>> => {
+	const configurationError = validateConfigurationSize(
+		track.configuration,
+		MAX_TRACK_CONFIGURATION_BYTES,
+		'Track'
+	);
+	if (configurationError)
+		return { ok: false, error: new Error(configurationError) };
+
 	const response = await fetch(`/api/musician/songs/${songId}/tracks/${track.id}`, { 
 		method: "PUT", 
 		headers: { "Content-Type": "application/json" },
@@ -268,6 +281,14 @@ export interface SongSaveRequest {
 }
 
 export const songSave = async (song: SongSaveRequest) : Promise<Result<SongSaveRequest>> => {
+	const configurationError = validateConfigurationSize(
+		song.configuration,
+		MAX_SONG_CONFIGURATION_BYTES,
+		'Song'
+	);
+	if (configurationError)
+		return { ok: false, error: new Error(configurationError) };
+
 	const response = await fetch(`/api/musician/songs/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(song) });
 	let error = await checkHttpResponse(response, `updating song for songId=${song.name}`);
 	if (error)
@@ -291,6 +312,14 @@ export interface TrackCreateRequest {
 }
 
 export const createTrack = async (track: TrackCreateRequest) : Promise<Result<{ id: number; name: string }>> => {
+	const configurationError = validateConfigurationSize(
+		track.configuration,
+		MAX_TRACK_CONFIGURATION_BYTES,
+		'Track'
+	);
+	if (configurationError)
+		return { ok: false, error: new Error(configurationError) };
+
 	const response = await fetch(`/api/musician/songs/tracks/create`, { 
 		method: "POST", 
 		headers: { "Content-Type": "application/json" },

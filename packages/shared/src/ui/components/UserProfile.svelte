@@ -1,20 +1,39 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { auth } from '@shared/ui/stores/Auth.svelte';
-	import { getCurrentUsage, getPlan } from '@shared/services/syncuprocks/musician/Api';
+	import { getPlan } from '@shared/services/syncuprocks/musician/Api';
 	import { friendlyRoles } from '@shared/services/syncuprocks/auth/Roles';
-	import { formatWithLimit } from '@shared/ui/usageLimits';
-	import type { MusicianCurrentUsage, MusicianPlan } from '@shared/services/syncuprocks/musician/Types';
+	import {
+		formatMegabytesWithLimit,
+		formatWithLimit,
+		storageUsagePercent,
+		usageTone
+	} from '@shared/ui/usageLimits';
+	import type { MusicianPlan } from '@shared/services/syncuprocks/musician/Types';
 
 	let roles = $derived(friendlyRoles(auth.roles));
 	let show = $state(false);
 	let trigger = $state<HTMLButtonElement | null>(null);
 	let accountLink = $state<HTMLAnchorElement | null>(null);
-	let currentUsage = $state<MusicianCurrentUsage | null>(null);
 	let currentPlan = $state<MusicianPlan | null>(null);
 	let usageLoading = $state(false);
 	let usageError = $state('');
 	let usageRequestId = 0;
+	let storagePercent = $derived(
+		currentPlan
+			? storageUsagePercent(currentPlan.usage.totalDataBytes, currentPlan.limits.storageMegabytes)
+			: 0
+	);
+	let storageTone = $derived(usageTone(storagePercent));
+	let storageLabel = $derived(
+		currentPlan
+			? formatMegabytesWithLimit(
+					currentPlan.usage.totalDataBytes,
+					currentPlan.limits.storageMegabytes
+				)
+			: ''
+	);
+	let hasStorageLimit = $derived((currentPlan?.limits.storageMegabytes ?? 0) > 0);
 
 	async function refreshUsage() {
 		const requestId = ++usageRequestId;
@@ -22,21 +41,17 @@
 		usageError = '';
 
 		try {
-			const [usage, plan] = await Promise.all([getCurrentUsage(), getPlan()]);
+			const plan = await getPlan();
 			if (requestId !== usageRequestId) return;
 
-			// Limits are decoration: a missing plan still shows usage rather than an error.
-			currentPlan = plan.ok ? plan.value : null;
-
-			if (usage.ok) {
-				currentUsage = usage.value;
+			if (plan.ok) {
+				currentPlan = plan.value;
 			} else {
-				currentUsage = null;
-				usageError = usage.error.message;
+				currentPlan = null;
+				usageError = plan.error.message;
 			}
 		} catch (error) {
 			if (requestId !== usageRequestId) return;
-			currentUsage = null;
 			currentPlan = null;
 			usageError = error instanceof Error ? error.message : 'Unable to load current usage.';
 		} finally {
@@ -52,7 +67,6 @@
 		}
 
 		show = true;
-		currentUsage = null;
 		currentPlan = null;
 		void refreshUsage();
 		await tick();
@@ -150,16 +164,39 @@
 								<p>Loading usage...</p>
 							{:else if usageError}
 								<p class="usage-error">{usageError}</p>
-							{:else if currentUsage}
+							{:else if currentPlan}
 								<dl>
-									<div><dt>Songs</dt><dd>{formatWithLimit(currentUsage.songs, currentPlan?.limits.songs)}</dd></div>
-									<div><dt>Sets</dt><dd>{formatWithLimit(currentUsage.sets, currentPlan?.limits.setlists)}</dd></div>
-									<div><dt>Bands</dt><dd>{formatWithLimit(currentUsage.bands, undefined)}</dd></div>
-									<div>
-										<dt>Data used</dt>
-										<dd>{formatWithLimit(currentUsage.totalDataMegabytes, currentPlan?.limits.audioStoredMegabytes)} MB</dd>
-									</div>
+									<div><dt>Songs</dt><dd>{formatWithLimit(currentPlan.usage.songs, currentPlan.limits.songs)}</dd></div>
+									<div><dt>Sets</dt><dd>{formatWithLimit(currentPlan.usage.sets, currentPlan.limits.setlists)}</dd></div>
+									<div><dt>Bands</dt><dd>{formatWithLimit(currentPlan.usage.bands, undefined)}</dd></div>
 								</dl>
+								<div class="storage-usage">
+									<div class="storage-usage-head">
+										<span class="storage-label">Storage</span>
+										<span class="storage-value">
+											{storageLabel}
+											{#if hasStorageLimit}
+												<span class="storage-percent">{Math.round(storagePercent)}%</span>
+											{/if}
+										</span>
+									</div>
+									{#if hasStorageLimit}
+										<div
+											class="storage-meter"
+											role="meter"
+											aria-label="Storage usage"
+											aria-valuemin="0"
+											aria-valuemax="100"
+											aria-valuenow={Math.round(storagePercent)}
+											aria-valuetext={`${storageLabel} (${Math.round(storagePercent)}%)`}
+										>
+											<span
+												class="storage-meter-fill {storageTone}"
+												style={`width: ${storagePercent}%`}
+											></span>
+										</div>
+									{/if}
+								</div>
 							{/if}
 						</section>
 						<button class="logout-button" onclick={logout}>Log out</button>
@@ -412,6 +449,60 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	.storage-usage {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		margin-top: 0.35rem;
+	}
+
+	.storage-usage-head {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.storage-value {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+		color: var(--sg-text-strong);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.storage-percent {
+		color: var(--sg-text-muted);
+		font-size: 0.78rem;
+		font-weight: 600;
+	}
+
+	.storage-meter {
+		width: 100%;
+		height: 0.5rem;
+		overflow: hidden;
+		border-radius: 999px;
+		background: var(--sg-border-subtle);
+	}
+
+	.storage-meter-fill {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		transition: width 0.2s ease;
+	}
+
+	.storage-meter-fill.ok {
+		background: var(--sg-success);
+	}
+
+	.storage-meter-fill.warning {
+		background: var(--sg-warning);
+	}
+
+	.storage-meter-fill.danger {
+		background: var(--sg-danger);
+	}
+
 	.usage-error {
 		color: var(--sg-danger);
 	}
@@ -439,7 +530,8 @@
 	@media (prefers-reduced-motion: reduce) {
 		.profile-trigger,
 		.account-link,
-		.logout-button {
+		.logout-button,
+		.storage-meter-fill {
 			transition: none;
 		}
 	}
