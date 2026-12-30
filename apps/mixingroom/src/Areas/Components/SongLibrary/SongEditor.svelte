@@ -142,7 +142,7 @@
 	// Handle creating a new track
 	async function handleCreateTrack(
 		newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
-		audioFile?: File,
+		uploadFile?: File,
 		onProgress?: AudioUploadProgress
 	) : Promise<boolean> {
 		if (!song) return false;
@@ -193,11 +193,11 @@
 
 			tracks = appendEditorTrack(tracks, finalNewTrack);
 
-			if (audioFile) {
-				onProgress?.('Uploading audio', 0);
-				const upload = await uploadFilesetData(finalNewTrack, audioFile, {
-					fileName: audioFile.name,
-					onProgress: (percent) => onProgress?.('Uploading audio', percent)
+			if (uploadFile) {
+				onProgress?.('Uploading file', 0);
+				const upload = await uploadFilesetData(finalNewTrack, uploadFile, {
+					fileName: uploadFile.name,
+					onProgress: (percent) => onProgress?.('Uploading file', percent)
 				});
 
 				if (!upload.ok) {
@@ -207,7 +207,7 @@
 
 				finalNewTrack.fileSetId = upload.value.filesetId;
 				finalNewTrack.versionNumber = upload.value.versionNumber;
-				finalNewTrack.fileSizeBytes = audioFile.size;
+				finalNewTrack.fileSizeBytes = uploadFile.size;
 				tracks = sortEditorTracks([...tracks]);
 			}
 

@@ -15,6 +15,7 @@ class SongPlayback {
 
 	#frame: number | null = null;
 	#lastFrameTime = 0;
+	#lastMediaMs = Number.NaN;
 
 	/** The dock owns the only audio element. Registering null pauses and detaches it. */
 	registerAudio(audio: HTMLAudioElement | null) {
@@ -146,6 +147,7 @@ class SongPlayback {
 		if (this.#frame !== null) return;
 
 		this.#lastFrameTime = performance.now();
+		this.#lastMediaMs = Number.NaN;
 		this.#frame = requestAnimationFrame((timestamp) => this.#advance(timestamp));
 	}
 
@@ -162,11 +164,35 @@ class SongPlayback {
 
 		const audio = this.audio;
 		if (audio) {
-			// `timeupdate` is too coarse for word-level highlighting, so read the element directly.
-			if (Number.isFinite(audio.currentTime)) {
-				const next = Math.round(audio.currentTime * 1000);
-				this.positionMs = this.durationMs > 0 ? Math.min(next, this.durationMs) : next;
+			const delta = Math.max(0, timestamp - this.#lastFrameTime);
+			this.#lastFrameTime = timestamp;
+
+			const rate = Number.isFinite(audio.playbackRate) && audio.playbackRate > 0
+				? audio.playbackRate
+				: 1;
+			const mediaMs = Number.isFinite(audio.currentTime)
+				? audio.currentTime * 1000
+				: Number.NaN;
+
+			// Advance from performance.now(), then pull toward the media clock. Browsers update
+			// currentTime in coarse steps (Firefox especially); reading it directly makes the
+			// playhead stair-step.
+			let next = this.positionMs + delta * rate;
+
+			// Correct only when the browser actually produced a new media sample. Reacting to the
+			// same stale currentTime every frame would alternately speed up and slow down the clock.
+			if (Number.isFinite(mediaMs) && mediaMs !== this.#lastMediaMs) {
+				this.#lastMediaMs = mediaMs;
+				const drift = mediaMs - next;
+				if (Math.abs(drift) > 500) {
+					next = mediaMs;
+				} else {
+					next += drift * 0.05;
+					if (next < this.positionMs) next = this.positionMs;
+				}
 			}
+
+			this.positionMs = this.durationMs > 0 ? Math.min(next, this.durationMs) : next;
 
 			if (audio.ended || (this.durationMs > 0 && this.positionMs >= this.durationMs)) {
 				this.pause();

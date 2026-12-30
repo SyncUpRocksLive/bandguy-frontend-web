@@ -8,6 +8,7 @@
 	import { songPlayback } from '@/Stores/SongPlayback.svelte';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { isAudioTrack, type AudioUploadProgress } from '@shared/parsers/tracks/AudioTrack';
+	import { isDrumTabTrack } from '@shared/parsers/tracks/DrumTabTrack';
 	import { type MarkerCueTrack,
 		isGlobalCueTrack,
 		MARKER_CUE_TRACK_FORMAT,
@@ -25,7 +26,7 @@
 		ondelete?: (trackId: number) => void;
 		oncreatetrack?: (
 			track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
-			audioFile?: File,
+			uploadFile?: File,
 			onProgress?: AudioUploadProgress
 		) => Promise<boolean> | boolean | void;
 		onsavetrack?: (track: Track) => Promise<boolean>;
@@ -50,6 +51,7 @@
 	);
 	// Basic tier allows one audio track per song; the API enforces it, the dialog just stops offering a second.
 	const audioTrackExists = $derived(tracks.some(track => isAudioTrack(track)));
+	const drumTrackExists = $derived(tracks.some(track => isDrumTabTrack(track)));
 
 	// Every track starts unmuted on first load; muting afterwards is the user's choice.
 	// Read `tracks` outside `untrack` so a reset (or a mute) does not re-apply defaults.
@@ -157,7 +159,7 @@
 
 	async function handleCreateTrack(
 		newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
-		audioFile?: File,
+		uploadFile?: File,
 		onProgress?: AudioUploadProgress
 	) {
 		if (newTrack.format === MARKER_CUE_TRACK_FORMAT && primaryMarkerCueTrack) {
@@ -169,7 +171,7 @@
 		console.log('TrackEditor::handleCreateTrack() Creating new track with data:', newTrack);
 
 		try {
-			const created = await oncreatetrack?.(newTrack, audioFile, onProgress);
+			const created = await oncreatetrack?.(newTrack, uploadFile, onProgress);
 			if (created === false) {
 				error = 'Unable to create track.';
 				return false;
@@ -242,6 +244,7 @@
 		<AddTrackModal
 			cueTrackUnavailable={!!primaryMarkerCueTrack}
 			audioTrackUnavailable={audioTrackExists}
+			drumTrackUnavailable={drumTrackExists}
 			oncreate={handleCreateTrack}
 			oncancel={() => (showAddTrackModal = false)}
 		/>

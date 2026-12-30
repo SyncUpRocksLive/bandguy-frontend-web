@@ -2,6 +2,7 @@
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { isAudioTrack } from '@shared/parsers/tracks/AudioTrack';
 	import { isGlobalCueTrack, MARKER_CUE_TRACK_FORMAT } from '@shared/parsers/tracks/MarkerCueTrack';
+	import { isDrumTabTrack } from '@shared/parsers/tracks/DrumTabTrack';
 
 	interface Props {
 		track: Track;
@@ -34,6 +35,11 @@
 	function trackIcon(track: Track): string[] {
 		const format = track.format?.toLowerCase();
 
+		if (isDrumTabTrack(track)) return [
+			'M2.5 5.5h11v4.5h-11z',
+			'M4 5.5 8 2.5l4 3',
+			'M5.5 10v3M10.5 10v3'
+		];
 		if (isAudioTrack(track)) return [
 			'M2.5 6.5h2l2.5-2.5v8l-2.5-2.5h-2v-3Z',
 			'M9.5 5.5a3.5 3.5 0 0 1 0 5',

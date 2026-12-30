@@ -84,7 +84,6 @@
 			src={source}
 			controls
 			preload="metadata"
-			ontimeupdate={(event) => syncPosition(event.currentTarget)}
 			onseeked={(event) => syncPosition(event.currentTarget)}
 			onloadedmetadata={(event) => handleLoadedMetadata(event.currentTarget)}
 			onplay={() => songPlayback.setPlaying(true)}

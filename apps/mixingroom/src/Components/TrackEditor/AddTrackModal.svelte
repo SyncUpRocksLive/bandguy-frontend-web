@@ -18,21 +18,41 @@ Model dialog used to add new tracks to a song
 		scanAudioFile,
 		type AudioUploadProgress
 	} from '@shared/parsers/tracks/AudioTrack';
+	import {
+		DRUM_PATTERN_CONTENT_TYPE,
+		DRUM_PATTERN_FILE_EXTENSION,
+		DRUM_TAB_TRACK_FORMAT,
+		encodeDrumPattern
+	} from '@shared/parsers/tracks/DrumTabPattern';
+	import {
+		DRUM_IMPORT_ACCEPT,
+		DRUM_IMPORTER_VERSION,
+		importDrumTabFile,
+		type DrumImportResult
+	} from '@shared/parsers/tracks/DrumTabImport';
+	import { writeDrumTabConfiguration } from '@shared/parsers/tracks/DrumTabTrack';
 
 	interface Props {
 		oncreate?: (
 			track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
-			audioFile?: File,
+			uploadFile?: File,
 			onProgress?: AudioUploadProgress
 		) => Promise<boolean> | void;
 		oncancel?: () => void;
 		cueTrackUnavailable?: boolean;
 		audioTrackUnavailable?: boolean;
+		drumTrackUnavailable?: boolean;
 	}
 
-	const { oncreate, oncancel, cueTrackUnavailable = false, audioTrackUnavailable = false }: Props = $props();
+	const {
+		oncreate,
+		oncancel,
+		cueTrackUnavailable = false,
+		audioTrackUnavailable = false,
+		drumTrackUnavailable = false
+	}: Props = $props();
 
-	type TrackKind = 'lyrics' | 'audio' | 'cue';
+	type TrackKind = 'lyrics' | 'audio' | 'drums' | 'cue';
 
 	let trackKind = $state<TrackKind>('lyrics');
 	let trackName = $state('Lyrics');
@@ -41,26 +61,37 @@ Model dialog used to add new tracks to a song
 	let audioFile = $state<File | null>(null);
 	let audioScan = $state<'idle' | 'scanning' | 'ok' | 'error'>('idle');
 	let audioMessage = $state('');
+	let drumFile = $state<File | null>(null);
+	let drumBusy = $state(false);
+	let drumError = $state('');
+	let drumMessage = $state('');
+	let drumImport = $state<DrumImportResult | null>(null);
+	let drumTrackIndex = $state(0);
 	let busy = $state(false);
 	let progressLabel = $state('');
 	let progress = $state(0);
+
+	const selectedDrumTrack = $derived(drumImport?.tracks[drumTrackIndex] ?? null);
 
 	// The kind is the real choice; the type (scope) follows from it and is never picked directly.
 	const kindOptions: { value: TrackKind; label: string; icon: string; description: string }[] = [
 		{ value: 'lyrics', label: 'Lyrics', icon: '📝', description: 'Lyric file or plain text, shown to that player' },
 		{ value: 'audio', label: 'Audio', icon: '🔊', description: 'mp3, ogg or webm - the song clock everything syncs to' },
+		{ value: 'drums', label: 'Drums', icon: '🥁', description: 'Import a Guitar Pro or MusicXML drum track' },
 		{ value: 'cue', label: 'Cue', icon: '🎼', description: 'Shared markers every player sees' }
 	];
 
 	const typeForKind: Record<TrackKind, TrackType> = {
 		lyrics: TrackType.Player,
 		audio: TrackType.Sync,
+		drums: TrackType.Player,
 		cue: TrackType.Global
 	};
 
 	const defaultNameForKind: Record<TrackKind, string> = {
 		lyrics: 'Lyrics',
 		audio: 'Audio',
+		drums: 'Drums',
 		cue: 'Cue'
 	};
 
@@ -69,6 +100,8 @@ Model dialog used to add new tracks to a song
 			return 'A Cue track already exists for this song';
 		if (kind === 'audio' && audioTrackUnavailable)
 			return 'This song already has its audio/clock track';
+		if (kind === 'drums' && drumTrackUnavailable)
+			return 'This song already has a drum tab; replace its pattern instead';
 
 		return null;
 	}
@@ -86,13 +119,25 @@ Model dialog used to add new tracks to a song
 		description: 'mp3, ogg or webm, up to 25 MB / 10 minutes. Converted to Opus on upload',
 		help: ''
 	};
+	const drumFormatOption = {
+		value: DRUM_TAB_TRACK_FORMAT,
+		label: 'Drum tab',
+		description: 'Guitar Pro 3-7 or MusicXML, converted to a compact pattern',
+		help: ''
+	};
 	const formatOptions = $derived(
 		trackKind === 'cue'
 			? markerCueFormatOptions
 			: trackKind === 'audio'
 				? [audioFormatOption]
-				: regularFormatOptions
+				: trackKind === 'drums'
+					? [drumFormatOption]
+					: regularFormatOptions
 	);
+
+	function isDrumFormat(format: string): boolean {
+		return format === DRUM_TAB_TRACK_FORMAT;
+	}
 
 	function selectKind(kind: TrackKind) {
 		if (kindUnavailable(kind)) return;
@@ -100,7 +145,19 @@ Model dialog used to add new tracks to a song
 		errors = {};
 		const previousDefault = defaultNameForKind[trackKind];
 		trackKind = kind;
-		trackFormat = formatOptions[0].value;
+		trackFormat = kind === 'cue'
+			? MARKER_CUE_TRACK_FORMAT
+			: kind === 'audio'
+				? AUDIO_TRACK_FORMAT
+				: kind === 'drums'
+					? DRUM_TAB_TRACK_FORMAT
+					: regularFormatOptions[0].value;
+		if (kind !== 'drums') {
+			drumFile = null;
+			drumImport = null;
+			drumError = '';
+			drumMessage = '';
+		}
 
 		if (kind === 'cue') {
 			trackName = 'Cue';
@@ -113,6 +170,9 @@ Model dialog used to add new tracks to a song
 		errors = {};
 		if (trackKind !== 'cue' && !trackName.trim()) {
 			errors.name = 'Track name is required';
+		}
+		if (trackFormat === DRUM_TAB_TRACK_FORMAT && !selectedDrumTrack) {
+			errors.drum = drumFile ? 'Wait for the drum track to finish importing.' : 'Choose a drum source file.';
 		}
 		return Object.keys(errors).length === 0;
 	}
@@ -131,30 +191,61 @@ Model dialog used to add new tracks to a song
 			return;
 		}
 
-		const newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'> = {
-			name: trackKind === 'cue' ? 'Cue' : trackName.trim(),
-			type: typeForKind[trackKind],
-			format: trackFormat,
-			versionNumber: undefined,
-			configuration: trackFormat === MARKER_CUE_TRACK_FORMAT
-				? createEmptyMarkerCueConfiguration()
-				: undefined
-		};
-
 		busy = true;
 		progressLabel = '';
 		progress = 0;
+
 		try {
+			let uploadFile: File | undefined;
+			let configuration: string | undefined;
+
+			if (isDrumFormat(trackFormat)) {
+				if (!selectedDrumTrack || !drumFile) {
+					errors = { drum: 'Choose a drum source file.' };
+					return;
+				}
+
+				const bytes = encodeDrumPattern(selectedDrumTrack.pattern);
+				const sourceName = drumFile.name.replace(/\.[^.]+$/u, '') || 'drum-pattern';
+				configuration = writeDrumTabConfiguration(undefined, {
+					patternSource: drumImport?.sourceExtension,
+					patternImporterVersion: DRUM_IMPORTER_VERSION,
+					patternSourceName: drumFile.name
+				});
+				uploadFile = new File([bytes], `${sourceName}${DRUM_PATTERN_FILE_EXTENSION}`, {
+					type: DRUM_PATTERN_CONTENT_TYPE
+				});
+			} else if (trackFormat === AUDIO_TRACK_FORMAT) {
+				uploadFile = audioFile ?? undefined;
+			}
+
+			const newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'> = {
+				name: trackKind === 'cue' ? 'Cue' : trackName.trim(),
+				type: typeForKind[trackKind],
+				format: trackFormat,
+				versionNumber: undefined,
+				configuration: trackFormat === MARKER_CUE_TRACK_FORMAT
+					? createEmptyMarkerCueConfiguration()
+					: configuration
+			};
+
 			const created = await oncreate?.(
 				newTrack,
-				trackFormat === AUDIO_TRACK_FORMAT ? audioFile ?? undefined : undefined,
+				uploadFile,
 				(label, percent) => {
 					progressLabel = label;
 					progress = percent;
 				}
 			);
 			if (created === false && !errors.type)
-				errors = { audio: 'The audio track could not be saved.' };
+				errors = { type: 'The track could not be saved.' };
+		} catch (createError) {
+			errors = {
+				...errors,
+				type: createError instanceof Error
+					? createError.message
+					: 'The track could not be created.'
+			};
 		} finally {
 			busy = false;
 		}
@@ -191,6 +282,47 @@ Model dialog used to add new tracks to a song
 		progress = 0;
 	}
 
+	async function handleDrumSelected(event: Event) {
+		const input = event.target as HTMLInputElement;
+		const file = input.files?.[0] ?? null;
+		drumFile = file;
+		drumImport = null;
+		drumError = '';
+		drumMessage = '';
+
+		if (!file) return;
+
+		drumBusy = true;
+		progressLabel = 'Reading score';
+		progress = 0;
+
+		try {
+			const result = await importDrumTabFile(file);
+			if (!result.ok) {
+				drumError = result.error;
+				return;
+			}
+
+			drumImport = result.value;
+			drumTrackIndex = 0;
+			const first = result.value.tracks[0];
+			if (!first) {
+				drumError = 'The file did not contain an importable percussion track.';
+				return;
+			}
+
+			const count = result.value.tracks.length;
+			drumMessage = `${count} percussion ${count === 1 ? 'track' : 'tracks'}, ${first.pattern.barCount} bars, ${first.pattern.hits.length} hits`;
+			if (!trackName.trim() || trackName === 'Lyrics') trackName = 'Drums';
+		} catch (importError) {
+			drumError = importError instanceof Error ? importError.message : 'The drum file could not be imported.';
+		} finally {
+			drumBusy = false;
+			progressLabel = '';
+			progress = 0;
+		}
+	}
+
 	function handleCancel() {
 		trackName = 'Lyrics';
 		trackKind = 'lyrics';
@@ -199,6 +331,10 @@ Model dialog used to add new tracks to a song
 		audioFile = null;
 		audioScan = 'idle';
 		audioMessage = '';
+		drumFile = null;
+		drumImport = null;
+		drumError = '';
+		drumMessage = '';
 		oncancel?.();
 	}
 </script>
@@ -317,6 +453,69 @@ Model dialog used to add new tracks to a song
 				</div>
 			{/if}
 
+			{#if isDrumFormat(trackFormat)}
+				<div class="form-group">
+					<label for="track-drums">Drum source file <span class="required">*</span></label>
+					<input
+						id="track-drums"
+						type="file"
+						accept={DRUM_IMPORT_ACCEPT}
+						onchange={handleDrumSelected}
+						disabled={busy || drumBusy}
+					/>
+					<span class="audio-status">Guitar Pro 3-7 (.gp3/.gp4/.gp5/.gpx/.gp) or MusicXML (.musicxml/.xml/.mxl). The source is read locally and is not uploaded; only the compact pattern is stored. PowerTab is not supported; export it to GP5 or MusicXML first.</span>
+					{#if drumMessage}
+						<span class="audio-status" role="status">{drumMessage}</span>
+					{/if}
+					{#if drumError}
+						<span class="error-message" role="alert">{drumError}</span>
+					{/if}
+					{#if errors.drum}
+						<span class="error-message" role="alert">{errors.drum}</span>
+					{/if}
+
+					{#if drumImport && drumImport.tracks.length > 1}
+						<div class="drum-track-picker">
+							<label for="drum-source-track">Percussion track</label>
+							<select
+								id="drum-source-track"
+								value={drumTrackIndex}
+								onchange={(event) => (drumTrackIndex = Number(event.currentTarget.value))}
+							>
+								{#each drumImport.tracks as track, index}
+									<option value={index}>{track.name} ({track.pattern.hits.length} hits)</option>
+								{/each}
+							</select>
+						</div>
+					{/if}
+
+					{#if selectedDrumTrack}
+						<div class="drum-preview">
+							<strong>{selectedDrumTrack.name}</strong>
+							<span>
+								{selectedDrumTrack.pattern.barCount} bars ·
+								{selectedDrumTrack.pattern.hits.length} hits ·
+								{selectedDrumTrack.pattern.tempos[0]?.bpm ?? 120} BPM ·
+								{selectedDrumTrack.pattern.meters[0]?.numerator ?? 4}/{selectedDrumTrack.pattern.meters[0]?.denominator ?? 4}
+							</span>
+							{#if selectedDrumTrack.warnings.length > 0}
+								<ul class="drum-warnings">
+									{#each selectedDrumTrack.warnings as warning}
+										<li>{warning}</li>
+									{/each}
+								</ul>
+							{/if}
+							{#if selectedDrumTrack.unsupported.length > 0}
+								<p class="drum-unsupported">
+									Not mapped:
+									{selectedDrumTrack.unsupported.map((item) => `${item.name} (${item.count})`).join(', ')}
+								</p>
+							{/if}
+						</div>
+					{/if}
+				</div>
+			{/if}
+
 			{#if progressLabel}
 				<div class="upload-progress">
 					<span>{progressLabel} - {progress}%</span>
@@ -337,7 +536,7 @@ Model dialog used to add new tracks to a song
 				<button
 					class="btn btn-primary"
 					onclick={handleCreate}
-					disabled={busy || audioScan === 'scanning'}
+					disabled={busy || drumBusy || audioScan === 'scanning'}
 				>Create Track</button>
 			</div>
 		</div>
@@ -630,4 +829,50 @@ Model dialog used to add new tracks to a song
 	.btn-secondary:hover {
 		background-color: var(--ed-border);
 	}
+	.drum-track-picker {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-top: 0.55rem;
+		font-size: 0.85rem;
+		color: var(--text-muted, #888);
+	}
+
+	.drum-track-picker select {
+		flex: 1;
+		min-width: 0;
+		padding: 5px 8px;
+		border: 1px solid var(--ed-border);
+		border-radius: 4px;
+		background: var(--ed-bg);
+		color: var(--ed-text);
+	}
+
+	.drum-preview {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		margin-top: 0.65rem;
+		padding: 0.65rem 0.75rem;
+		border: 1px solid var(--ed-border);
+		border-radius: 6px;
+		background: var(--ed-bg-alt);
+		font-size: 0.82rem;
+	}
+
+	.drum-preview > span {
+		color: var(--text-muted, #888);
+	}
+
+	.drum-warnings,
+	.drum-unsupported {
+		margin: 0;
+		padding-left: 1.1rem;
+		color: var(--warning, #d97706);
+	}
+
+	.drum-unsupported {
+		padding-left: 0;
+	}
+
 </style>

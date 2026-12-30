@@ -11,8 +11,10 @@ Based on track type, loads the specific editor into view
 	import LyricTrackEditor from './Editors/Lyrics/LyricTrackEditor.svelte';
 	import MarkerCueDetails from './Editors/MarkerCueDetails.svelte';
 	import AudioTrackEditor from '@/Components/TrackEditor/Editors/AudioTrackEditor.svelte';
+	import DrumTabEditor from '@/Components/TrackEditor/Editors/DrumTabEditor.svelte';
 	import TrackTagsInput from './TrackTagsInput.svelte';
 	import { isAudioTrack } from '@shared/parsers/tracks/AudioTrack';
+	import { isDrumTabTrack } from '@shared/parsers/tracks/DrumTabTrack';
 	import { writeTrackTags } from '@shared/parsers/tracks/TrackTags';
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { type MarkerCueTrack,
@@ -220,6 +222,8 @@ Based on track type, loads the specific editor into view
 	<div class="editor-content">
 		{#if isAudioTrack(track)}
 			<AudioTrackEditor bind:track />
+		{:else if isDrumTabTrack(track)}
+			<DrumTabEditor bind:track {onsavetrack} />
 		{:else if isMarkerCueTrack(track)}
 			<MarkerCueDetails
 				cueTrack={track as MarkerCueTrack}
