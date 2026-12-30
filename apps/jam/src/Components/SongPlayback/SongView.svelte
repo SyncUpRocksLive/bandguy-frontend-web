@@ -5,6 +5,8 @@
 	import BasicLyricViewer from "./BasicLyricViewer.svelte";
 	import StaticTextViewer from "./StaticTextViewer.svelte";
 	import CueTrackBar from "./CueTrackBar.svelte";
+	import HostAudioPlayer from "./HostAudioPlayer.svelte";
+	import { SongPlayStatus } from "@/Types/Types";
 
 	interface Props {
 		song: Song;
@@ -12,6 +14,20 @@
 	}
 
 	let { song, readOnly = false }: Props = $props();
+
+	const audioBlob = $derived.by(() => {
+		const audio = ($syncStore.currentSongTracks ?? []).find((track) => track.data?.type === "audio");
+		return audio?.data?.type === "audio" ? audio.data.content : null;
+	});
+	const displayTracks = $derived(
+		($syncStore.currentSongTracks ?? []).filter(
+			(track) =>
+				track.error ||
+				track.loading ||
+				track.data?.type === "lyrics" ||
+				track.data?.type === "text",
+		),
+	);
 
 	function seekTo(timeMs: number) {
 		syncStore.updateState({ playbackTimeMilliseconds: timeMs });
@@ -30,8 +46,16 @@
 		/>
 	</div>
 
+	{#if !readOnly && audioBlob}
+		<HostAudioPlayer
+			blob={audioBlob}
+			playbackTimeMs={$syncStore.playbackTimeMilliseconds}
+			playing={$syncStore.songPlayStatus === SongPlayStatus.Play}
+		/>
+	{/if}
+
 	{#if $syncStore.currentSong && $syncStore.currentSongTracks}
-		{#each $syncStore.currentSongTracks as track}
+		{#each displayTracks as track (track.id)}
 			{@const meta = $syncStore.currentSong.tracks.find(
 				(t) => t.id === track.id,
 			)!}

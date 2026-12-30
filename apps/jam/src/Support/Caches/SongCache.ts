@@ -1,3 +1,5 @@
+import { AUDIO_TRACK_FORMAT } from '@shared/parsers/tracks/AudioTrack';
+
 const Log = console.log;
 const LogError = console.error;
 const LogInfo = console.info;
@@ -108,6 +110,10 @@ export function CreateSongCache():ISongCache {
 	};
 
 	const put = async (song: SongBlob): Promise<undefined> => {
+		// Audio is served by the browser HTTP cache; never keep it in IndexedDB.
+		if ((song.format ?? '').toLowerCase() === AUDIO_TRACK_FORMAT.toLowerCase())
+			return Promise.resolve(undefined);
+
 		return new Promise<undefined>((resolve, reject) => {
 			initialize().then(() => {
 				const transaction = _songStoreCache.database!.transaction('trackData', 'readwrite');

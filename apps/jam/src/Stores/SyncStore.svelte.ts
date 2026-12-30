@@ -12,6 +12,7 @@ import {
 	type CueMarker
 } from '@shared/parsers/tracks/MarkerCueTrack';
 import { isStaticTextTrack } from '@shared/parsers/tracks/TextTrack';
+import { isAudioTrack } from '@shared/parsers/tracks/AudioTrack';
 
 /** Support types of track data */
 export type TrackData =
@@ -158,7 +159,9 @@ function createSyncStore() {
 
 	async function parseBlob(track: Track, blob: Blob, trackState: TrackState): Promise<undefined> {
 		try {
-			if (track.format === 'Lyric') {
+			if (isAudioTrack(track)) {
+				trackState.data = { type: 'audio', content: blob };
+			} else if (track.format === 'Lyric') {
 				trackState.data = { type: 'lyrics', content: lyricsParser(await blob.text()) };
 			} else if (isStaticTextTrack(track)) {
 				trackState.data = { type: 'text', content: await blob.text() };
@@ -204,6 +207,14 @@ function createSyncStore() {
 
 		const trackMap = new Map(tracks.map(t => [t.id, t]));
 
+		// Svelte only reacts to a new TrackState object; mutating `loading`/`data` in place
+		// leaves an already-rendered track block stale (for example, an empty lyric panel).
+		const publishTrackState = (trackState: TrackState) => {
+			const next = { ...trackState };
+			trackMap.set(next.id, next);
+			updateState({ currentSongTracks: Array.from(trackMap.values()) });
+		};
+
 		await Promise.all(tracksToLoad.map(async (track) => {
 			if (song !== state.currentSong) {
 				LogInfo("Song changed - skipping loading tracks")
@@ -211,11 +222,12 @@ function createSyncStore() {
 			}
 
 			const trackState = trackMap.get(track.id)!;
+			const isAudio = isAudioTrack(track);
 
 			LogVerbose(`Getting '${song.name}' - track '${track.name}'`);
 
-			// Already in db?
-			if (await songCache.exists(song.id, track.id, track.versionNumber!)) {
+			// Audio uses the browser HTTP cache (ETag/Expires); keep large blobs out of IndexedDB.
+			if (!isAudio && await songCache.exists(song.id, track.id, track.versionNumber!)) {
 				const songBlob = await songCache.get(song.id, track.id, track.versionNumber!);
 
 				if (song !== state.currentSong) {
@@ -225,10 +237,9 @@ function createSyncStore() {
 
 				if (songBlob) {
 					LogVerbose(`Song '${song.name}' - track '${track.name}' - returned from cache`);
-					await parseBlob(track, songBlob.data, trackState);
 					trackState.loading = false;
-
-					updateState({ currentSongTracks: Array.from(trackMap.values()) });
+					await parseBlob(track, songBlob.data, trackState);
+					publishTrackState(trackState);
 					return;
 				}
 			}
@@ -238,24 +249,25 @@ function createSyncStore() {
 				return;
 			}
 
-			// load from the active source and cache
+			// Load from the active source; cache non-audio tracks locally.
 			const data = await trackSource.loadTrack(track);
 			trackState.loading = false;
 
 			if (data.ok) {
 				LogVerbose(`Song '${song.name}' - track '${track.name}' - returned from web`);
 
-				// Let's go ahead and ensure we cache before checking current state
-				await songCache.put({
-					songId: song.id,
-					trackId: track.id,
-					version: track.versionNumber!,
-					format: track.format,
-					timestamp: Date.now(),
-					data: data.value,
-				});
+				if (!isAudio) {
+					await songCache.put({
+						songId: song.id,
+						trackId: track.id,
+						version: track.versionNumber!,
+						format: track.format,
+						timestamp: Date.now(),
+						data: data.value,
+					});
+				}
 
-				await parseBlob(track, data.value, trackState);;
+				await parseBlob(track, data.value, trackState);
 
 			} else {
 				trackState.error = data.error.message;
@@ -266,7 +278,7 @@ function createSyncStore() {
 				return;
 			}
 
-			updateState({ currentSongTracks: Array.from(trackMap.values()) });
+			publishTrackState(trackState);
 		}));
 
 		LogVerbose("Completed grabbing tracks");
