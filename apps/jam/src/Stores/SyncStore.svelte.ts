@@ -176,14 +176,19 @@ function createSyncStore() {
 	/** Method to ensure currently selected song has tracks loading. Note, if tracks are loading while current song switches, new tracks will load
 	 * and any loading tracks will finish and be cached
 	 */
-	async function ensureCurrentSongLoaded(/** TODO: Add Filter */) {
+	async function ensureCurrentSongLoaded(options?: { loadAudio?: boolean }) {
 		if (!state.currentSong) {
 			LogInfo("No song loaded");
 			updateState({ currentSongTracks: [] });
 			return;
 		}
 
-		const tracksToLoad = state.currentSong.tracks.filter(track => !isMarkerCueTrack(track));
+		// Only the audio-owning device (jam host, or a solo device outside a jam) fetches audio.
+		// Guests follow the host clock and only need lyric/text/cue tracks for their displays.
+		const loadAudio = options?.loadAudio ?? false;
+		const tracksToLoad = state.currentSong.tracks.filter(
+			track => !isMarkerCueTrack(track) && (loadAudio || !isAudioTrack(track)),
+		);
 		if (tracksToLoad.length === 0) {
 			LogInfo("No song tracks");
 			updateState({ currentSongTracks: [] });

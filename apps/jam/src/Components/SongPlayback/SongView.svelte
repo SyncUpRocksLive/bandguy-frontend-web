@@ -11,9 +11,11 @@
 	interface Props {
 		song: Song;
 		readOnly?: boolean;
+		/** This device owns room audio (jam host or solo device); only it fetches and plays the audio track. */
+		ownsAudio?: boolean;
 	}
 
-	let { song, readOnly = false }: Props = $props();
+	let { song, readOnly = false, ownsAudio = false }: Props = $props();
 
 	const audioBlob = $derived.by(() => {
 		const audio = ($syncStore.currentSongTracks ?? []).find((track) => track.data?.type === "audio");
@@ -46,7 +48,7 @@
 		/>
 	</div>
 
-	{#if !readOnly && audioBlob}
+	{#if !readOnly && ownsAudio && audioBlob}
 		<HostAudioPlayer
 			blob={audioBlob}
 			playbackTimeMs={$syncStore.playbackTimeMilliseconds}

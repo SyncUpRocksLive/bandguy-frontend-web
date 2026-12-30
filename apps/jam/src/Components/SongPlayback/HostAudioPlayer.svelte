@@ -8,10 +8,13 @@
 	let { blob, playbackTimeMs, playing }: Props = $props();
 
 	// The host timer is the clock. This element follows it and never feeds time back.
-	const HARD_SEEK_MS = 500;
-	const WARP_DEADBAND_MS = 80;
-	const WARP_MAX_RATE = 0.05;
-	const SEEK_JUMP_MS = 150;
+	// Host clock is the rAF-accumulated performance.now() state; audio follows it and never feeds time back.
+	// Wide deadband + gentle rate: constant output latency (esp. Bluetooth, 150-300ms) is an offset, not drift.
+	// Quartz skew is ~30ppm (~2ms/min), so warp only needs to absorb skew and re-anchor errors, never jitter.
+	const HARD_SEEK_MS = 1000;
+	const WARP_DEADBAND_MS = 300;
+	const WARP_MAX_RATE = 0.01;
+	const SEEK_JUMP_MS = 2000;
 
 	let audioEl = $state<HTMLAudioElement | null>(null);
 	let src = $state<string | null>(null);
@@ -79,7 +82,7 @@
 			audio.playbackRate = 1;
 			audio.currentTime = Math.max(0, target / 1000);
 		} else if (Math.abs(drift) > WARP_DEADBAND_MS) {
-			const correction = Math.max(-WARP_MAX_RATE, Math.min(WARP_MAX_RATE, -drift / 2000));
+			const correction = Math.max(-WARP_MAX_RATE, Math.min(WARP_MAX_RATE, -drift / 10000));
 			audio.playbackRate = 1 + correction;
 		} else {
 			audio.playbackRate = 1;

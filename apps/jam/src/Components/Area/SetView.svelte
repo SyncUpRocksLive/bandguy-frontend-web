@@ -2,7 +2,8 @@
 	import { onDestroy } from "svelte";
 	import { createQuery } from "@tanstack/svelte-query";
 	import { syncStore } from "@/Stores/SyncStore.svelte";
-	import { SongPlayStatus } from "@/Types/Types";
+	import { peerStore } from "@/Stores/PeerStore.svelte";
+	import { PeerOperationMode, SongPlayStatus } from "@/Types/Types";
 	import { LogInfo, LogVerbose } from "@shared/services/Logger";
 	import SongView from "@/Components/SongPlayback/SongView.svelte";
 	import { librarySource } from "@/Stores/LibrarySource.svelte";
@@ -13,6 +14,13 @@
 	}
 
 	let { setId }: Props = $props();
+
+	// Host owns room audio. A jam guest routed into SoloSetView keeps its channel detail,
+	// so Solo + channel = guest display, not an audio owner.
+	const ownsAudio = $derived(
+		$peerStore.peerMode === PeerOperationMode.Host ||
+		($peerStore.peerMode === PeerOperationMode.Solo && !$peerStore.peerChannelDetail),
+	);
 
 	const query = createQuery(() => ({
 		queryKey: ["setlist", $librarySource.key, $syncStore.currentSetId],
@@ -43,8 +51,7 @@
 			songPlayStatus: SongPlayStatus.Play,
 		});
 
-		// TODO: Only load tracks we want to see - provide filter to limit
-		syncStore.ensureCurrentSongLoaded();
+		syncStore.ensureCurrentSongLoaded({ loadAudio: ownsAudio });
 	}
 
 	function playSong() {
@@ -192,7 +199,7 @@
 			<!-- Main content area -->
 			<div class="main-content">
 				{#if $syncStore.currentSongId}
-					<SongView song={$syncStore.currentSong!} />
+					<SongView song={$syncStore.currentSong!} ownsAudio={ownsAudio} />
 				{:else}
 					<div class="no-song">Select a song to begin</div>
 				{/if}
