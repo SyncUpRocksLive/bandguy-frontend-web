@@ -256,6 +256,7 @@
 		display: flex;
 		flex-direction: column;
 		height: 100%;
+		min-height: 0;
 		gap: 0;
 	}
 
@@ -269,6 +270,7 @@
 	.editor-layout {
 		display: flex;
 		flex: 1;
+		min-height: 0;
 		overflow: hidden;
 		gap: 0;
 	}

@@ -15,8 +15,6 @@ and lets the user replace the pattern by importing a new source file.
 		buildDrumBars,
 		decodeDrumPattern,
 		encodeDrumPattern,
-		millisecondsToTick,
-		tickToMilliseconds,
 		type DrumHit,
 		type DrumLaneId,
 		type DrumPattern,
@@ -28,17 +26,31 @@ and lets the user replace the pattern by importing a new source file.
 		importDrumTabFile
 	} from '@shared/parsers/tracks/DrumTabImport';
 	import { readDrumTabConfiguration, writeDrumTabConfiguration } from '@shared/parsers/tracks/DrumTabTrack';
+	import {
+		barNumberAtTick,
+		emptyDrumAlignment,
+		nearestBeatTick,
+		readDrumAlignment,
+		songMsToTick,
+		tickToSongMs,
+		writeDrumAlignment,
+		type DrumAlignment
+	} from '@shared/parsers/tracks/DrumAlignment';
+	import type { MarkerCueTrack } from '@shared/parsers/tracks/MarkerCueTrack';
 	import { songPlayback } from '@/Stores/SongPlayback.svelte';
 	import { toast } from '@shared/ui/stores/Toasts.svelte';
 	import { untrack } from 'svelte';
 	import DrumGlyph from './DrumGlyph.svelte';
+	import DrumSyncPanel from './DrumSyncPanel.svelte';
 
 	interface Props {
 		track: Track;
+		cueTrack?: MarkerCueTrack;
 		onsavetrack?: (track: Track) => Promise<boolean>;
+		onchange?: (track: Track, fields: [string]) => void;
 	}
 
-	let { track = $bindable(), onsavetrack }: Props = $props();
+	let { track = $bindable(), cueTrack, onsavetrack, onchange }: Props = $props();
 
 	const DISPLAY_SCALE = 0.7;
 	const CELL_WIDTH = Math.round(64 * DISPLAY_SCALE);
@@ -62,8 +74,13 @@ and lets the user replace the pattern by importing a new source file.
 	let pendingInitialScroll = $state(false);
 	let loadRequest = 0;
 	let hideEmptyLanes = $state(true);
+	let selectedTick = $state<number | null>(null);
+	const selectedBar = $derived(pattern && selectedTick !== null ? barNumberAtTick(pattern, selectedTick) : null);
 
 	const configuration = $derived(readDrumTabConfiguration(track.configuration));
+	const alignmentRead = $derived(readDrumAlignment(track.configuration));
+	const alignment = $derived(alignmentRead.alignment);
+	const cues = $derived(cueTrack?.markers ?? []);
 	const bars = $derived(pattern ? buildDrumBars(pattern) : []);
 	const activeLaneIds = $derived.by(() => new Set((pattern?.hits ?? []).map((hit) => hit.lane)));
 	const displayLanes = $derived(
@@ -82,7 +99,11 @@ and lets the user replace the pattern by importing a new source file.
 		const bar = bars.find((candidate) => hit.tick >= candidate.startTick && hit.tick < candidate.endTick);
 		return bar ? bar.index + 1 : null;
 	});
-	const currentTick = $derived(pattern ? Math.min(millisecondsToTick(pattern, songPlayback.positionMs), endTick) : 0);
+	const currentTick = $derived(
+		pattern
+			? Math.min(songMsToTick(pattern, alignment, songPlayback.positionMs), endTick)
+			: 0
+	);
 	const playheadX = $derived(xForTick(Math.min(currentTick, endTick)));
 	const visibleStartX = $derived(Math.max(0, scrollLeft - VISIBLE_BUFFER));
 	const visibleEndX = $derived(scrollLeft + viewportWidth + VISIBLE_BUFFER);
@@ -107,6 +128,17 @@ and lets the user replace the pattern by importing a new source file.
 		return active;
 	});
 	const rulerHeight = $derived(BAR_RULER_HEIGHT + (hasSections ? SECTION_ROW_HEIGHT : 0));
+	const visibleCues = $derived.by(() => {
+		const current = pattern;
+		if (!current) return [];
+
+		return cues
+			.map((cue) => ({
+				...cue,
+				x: xForTick(Math.min(songMsToTick(current, alignment, cue.timeMs), endTick))
+			}))
+			.filter((cue) => cue.x >= visibleStartX && cue.x <= visibleEndX);
+	});
 	const visibleAccents = $derived.by(() => {
 		if (!pattern) return [];
 
@@ -194,9 +226,36 @@ and lets the user replace the pattern by importing a new source file.
 		return pattern ? Math.round((tick / (pattern.ppq / 4)) * CELL_WIDTH) : 0;
 	}
 
-	// Section cues use plain pattern time until track alignment is available.
 	function sectionPlaybackMs(section: DrumSection): number {
-		return pattern ? tickToMilliseconds(pattern, section.tick) : 0;
+		return pattern ? tickToSongMs(pattern, alignment, section.tick) : 0;
+	}
+
+	function barStartTick(barNumber: number): number {
+		return bars[Math.min(Math.max(barNumber, 1), bars.length) - 1]?.startTick ?? 0;
+	}
+
+	/**
+	 * Clicking the grid picks the bar under the cursor and auditions it from its downbeat.
+	 * Alt/Shift picks the nearest beat instead, for a key point that is not on a downbeat.
+	 */
+	function handleGridClick(event: MouseEvent) {
+		const current = pattern;
+		if (!current) return;
+		if ((event.target as HTMLElement | null)?.closest('button')) return;
+
+		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		const clicked = Math.max(0, ((event.clientX - rect.left) / CELL_WIDTH) * (current.ppq / 4));
+		const tick = event.altKey || event.shiftKey
+			? nearestBeatTick(current, clicked)
+			: barStartTick(barNumberAtTick(current, clicked));
+
+		selectedTick = tick;
+		songPlayback.seek(tickToSongMs(current, alignment, tick));
+	}
+
+	function updateAlignment(next: DrumAlignment) {
+		track.configuration = writeDrumAlignment(track.configuration, next);
+		onchange?.(track, ['configuration']);
 	}
 
 	function jumpToSection(section: DrumSection) {
@@ -301,11 +360,15 @@ and lets the user replace the pattern by importing a new source file.
 			track.fileSetId = upload.value.filesetId;
 			track.versionNumber = upload.value.versionNumber;
 			track.fileSizeBytes = bytes.length;
-			track.configuration = writeDrumTabConfiguration(track.configuration, {
-				patternSource: imported.value.sourceExtension,
-				patternImporterVersion: DRUM_IMPORTER_VERSION,
-				patternSourceName: imported.value.sourceName
-			});
+			// Anchors refer to the previous pattern's ticks, so a replacement starts unwarped.
+			track.configuration = writeDrumAlignment(
+				writeDrumTabConfiguration(track.configuration, {
+					patternSource: imported.value.sourceExtension,
+					patternImporterVersion: DRUM_IMPORTER_VERSION,
+					patternSourceName: imported.value.sourceName
+				}),
+				emptyDrumAlignment()
+			);
 
 			if (onsavetrack && !await onsavetrack(track)) {
 				toast.error('The new drum pattern was uploaded, but the track settings were not saved.');
@@ -375,6 +438,10 @@ and lets the user replace the pattern by importing a new source file.
 		<div class="drum-note">{replaceMessage}</div>
 	{/if}
 
+	{#if alignmentRead.issues.length > 0}
+		<div class="drum-note warn">Alignment ignored: {alignmentRead.issues.join(' ')}</div>
+	{/if}
+
 	{#if loading}
 		<div class="drum-state">Loading drum pattern…</div>
 	{:else if error}
@@ -400,6 +467,8 @@ and lets the user replace the pattern by importing a new source file.
 					<div
 						class="drum-track"
 						style="width: {trackWidth}px; --cell-width: {CELL_WIDTH}px; --beat-width: {BEAT_WIDTH}px; --row-height: {ROW_HEIGHT}px"
+						role="presentation"
+						onclick={handleGridClick}
 					>
 					<div class="ruler">
 						{#each visibleSections as section}
@@ -434,7 +503,7 @@ and lets the user replace the pattern by importing a new source file.
 								<span
 									class="hit {(item.hit.flags & DrumEventFlag.Accent) !== 0 ? 'accent' : ''} {(item.hit.flags & DrumEventFlag.Ghost) !== 0 ? 'ghost' : ''}"
 									style="left: {item.x}px; --hit-color: {laneColor(lane.id)}"
-									title={`${lane.name} · ${Math.round(tickToMilliseconds(pattern, item.hit.tick))} ms · velocity ${item.hit.velocity}`}
+									title={`${lane.name} · ${Math.round(tickToSongMs(pattern, alignment, item.hit.tick))} ms · velocity ${item.hit.velocity}`}
 								>
 									<DrumGlyph
 										cymbal={isCymbalLane(lane.id)}
@@ -452,6 +521,25 @@ and lets the user replace the pattern by importing a new source file.
 						{/each}
 					</div>
 
+					{#if selectedBar !== null && bars[selectedBar - 1]}
+						<div
+							class="selected-bar"
+							style="left: {xForTick(bars[selectedBar - 1].startTick)}px; width: {Math.max(CELL_WIDTH, xForTick(bars[selectedBar - 1].endTick) - xForTick(bars[selectedBar - 1].startTick))}px"
+						></div>
+					{/if}
+
+					{#if selectedTick !== null && selectedBar !== null && selectedTick !== bars[selectedBar - 1]?.startTick}
+						<div class="selected-beat" style="left: {xForTick(selectedTick)}px"></div>
+					{/if}
+
+					{#if visibleCues.length > 0}
+						<div class="cue-marks" aria-hidden="true">
+							{#each visibleCues as cue (cue.id)}
+								<div class="cue-mark" style="left: {cue.x}px; --cue-color: {cue.color}"></div>
+							{/each}
+						</div>
+					{/if}
+
 					</div>
 				</div>
 				{#if songPlayback.isPlaying}
@@ -459,6 +547,18 @@ and lets the user replace the pattern by importing a new source file.
 				{/if}
 			</div>
 		</div>
+		<DrumSyncPanel
+			{pattern}
+			{bars}
+			{alignment}
+			{cues}
+			positionMs={songPlayback.positionMs}
+			{selectedTick}
+			onselecttick={(tick) => (selectedTick = tick)}
+			onchange={updateAlignment}
+			onseek={(timeMs) => songPlayback.seek(timeMs)}
+		/>
+
 		{#if pattern.sections.length > 0}
 			<div class="section-actions" role="group" aria-label="Jump to section">
 				<span class="section-actions-label">Sections</span>
@@ -639,6 +739,10 @@ and lets the user replace the pattern by importing a new source file.
 		cursor: inherit;
 	}
 
+	.drum-note.warn {
+		color: var(--ed-warning);
+	}
+
 	.drum-note {
 		color: var(--ed-text-muted);
 		font-size: 12px;
@@ -658,6 +762,7 @@ and lets the user replace the pattern by importing a new source file.
 
 	.drum-body {
 		--lane-line-width: 2px;
+		--scrollbar-height: 14px;
 		display: flex;
 		min-width: 0;
 		border: 1px solid var(--ed-border);
@@ -712,6 +817,7 @@ and lets the user replace the pattern by importing a new source file.
 
 	.lane-labels {
 		flex: 0 0 var(--lane-label-width);
+		padding-bottom: var(--scrollbar-height);
 		border-right: 1px solid var(--ed-border);
 		background: var(--ed-bg-alt);
 	}
@@ -746,9 +852,11 @@ and lets the user replace the pattern by importing a new source file.
 	.drum-scroll {
 		flex: 1;
 		min-width: 0;
+		padding-bottom: var(--scrollbar-height);
 		overflow-x: auto;
 		overflow-y: hidden;
-		scrollbar-width: thin;
+		scrollbar-width: auto;
+		scrollbar-color: var(--ed-text-faint) var(--ed-bg-sunken);
 		scroll-behavior: auto;
 		overflow-anchor: none;
 	}
@@ -898,5 +1006,58 @@ and lets the user replace the pattern by importing a new source file.
 		width: 1px;
 		background: var(--ed-border);
 		background: color-mix(in srgb, var(--ed-text) 35%, transparent);
+	}
+
+	.drum-scroll::-webkit-scrollbar {
+		height: var(--scrollbar-height);
+	}
+
+	.drum-scroll::-webkit-scrollbar-track {
+		background: var(--ed-bg-sunken);
+	}
+
+	.drum-scroll::-webkit-scrollbar-thumb {
+		background: var(--ed-text-faint);
+		border: 3px solid var(--ed-bg-sunken);
+		border-radius: 7px;
+	}
+
+	.drum-scroll::-webkit-scrollbar-thumb:hover {
+		background: var(--ed-text-muted);
+	}
+
+	.selected-bar {
+		position: absolute;
+		top: var(--ruler-height);
+		bottom: 0;
+		background: color-mix(in srgb, var(--ed-accent) 12%, transparent);
+		pointer-events: none;
+	}
+
+	.selected-beat {
+		position: absolute;
+		top: var(--ruler-height);
+		bottom: 0;
+		width: 2px;
+		background: var(--ed-accent);
+		pointer-events: none;
+	}
+
+	.cue-marks {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		pointer-events: none;
+	}
+
+	.cue-mark {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 0;
+		border-left: 1px dashed var(--cue-color, var(--ed-accent));
+		opacity: 0.75;
 	}
 </style>

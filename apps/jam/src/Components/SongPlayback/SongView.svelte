@@ -7,6 +7,7 @@
 	import CueTrackBar from "./CueTrackBar.svelte";
 	import HostAudioPlayer from "./HostAudioPlayer.svelte";
 	import DrumTabViewer from "./DrumTabViewer.svelte";
+	import { readDrumAlignment } from '@shared/parsers/tracks/DrumAlignment';
 	import { SongPlayStatus } from "@/Types/Types";
 
 	interface Props {
@@ -84,6 +85,7 @@
 				{:else if !track.loading && track.data?.type === "drumtab"}
 					<DrumTabViewer
 						pattern={track.data.content}
+						alignment={readDrumAlignment(meta.configuration).alignment}
 						playbackTimeMs={$syncStore.playbackTimeMilliseconds}
 						playing={$syncStore.songPlayStatus === SongPlayStatus.Play}
 						onSeek={readOnly ? undefined : seekTo}

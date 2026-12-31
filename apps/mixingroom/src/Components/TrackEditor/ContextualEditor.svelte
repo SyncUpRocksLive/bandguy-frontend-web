@@ -223,7 +223,7 @@ Based on track type, loads the specific editor into view
 		{#if isAudioTrack(track)}
 			<AudioTrackEditor bind:track />
 		{:else if isDrumTabTrack(track)}
-			<DrumTabEditor bind:track {onsavetrack} />
+			<DrumTabEditor bind:track {onsavetrack} {onchange} {cueTrack} />
 		{:else if isMarkerCueTrack(track)}
 			<MarkerCueDetails
 				cueTrack={track as MarkerCueTrack}
@@ -265,6 +265,7 @@ Based on track type, loads the specific editor into view
 		display: flex;
 		flex-direction: column;
 		flex: 1;
+		min-height: 0;
 		background-color: var(--ed-bg);
 		overflow: hidden;
 	}
@@ -404,6 +405,7 @@ Based on track type, loads the specific editor into view
 
 	.editor-content {
 		flex: 1;
+		min-height: 0;
 		overflow-y: auto;
 		padding: 24px;
 	}

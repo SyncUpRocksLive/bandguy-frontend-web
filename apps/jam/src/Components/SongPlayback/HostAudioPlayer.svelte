@@ -8,13 +8,18 @@
 	let { blob, playbackTimeMs, playing }: Props = $props();
 
 	// The host timer is the clock. This element follows it and never feeds time back.
-	// Host clock is the rAF-accumulated performance.now() state; audio follows it and never feeds time back.
-	// Wide deadband + gentle rate: constant output latency (esp. Bluetooth, 150-300ms) is an offset, not drift.
-	// Quartz skew is ~30ppm (~2ms/min), so warp only needs to absorb skew and re-anchor errors, never jitter.
+	// Clock skew is ~30ppm, so the warp only absorbs skew and jitter; it is deliberately gentle so the
+	// audio is never audibly re-timed. A fixed offset is a bug to remove, not something to warp away.
 	const HARD_SEEK_MS = 1000;
 	const WARP_DEADBAND_MS = 300;
 	const WARP_MAX_RATE = 0.01;
 	const SEEK_JUMP_MS = 2000;
+	/**
+	 * `play()` resolves after the timer has advanced, so the media clock used to sit permanently
+	 * 150-400 ms behind - inside the deadband - and every visual ran ahead of the sound. Correct
+	 * that once here, where nothing is audible, instead of warping the whole song.
+	 */
+	const PLAY_START_SNAP_MS = 60;
 
 	let audioEl = $state<HTMLAudioElement | null>(null);
 	let src = $state<string | null>(null);
@@ -24,7 +29,10 @@
 
 	let lastTargetMs = 0;
 	let lastTargetAt = 0;
+	let latestTargetMs = 0;
 	let wasPlaying = playing;
+	/** Media position minus the host clock. Exposed so a real offset is visible instead of felt. */
+	let driftMs = $state(0);
 
 	$effect(() => {
 		const url = URL.createObjectURL(blob);
@@ -62,6 +70,7 @@
 	$effect(() => {
 		const audio = audioEl;
 		const target = playbackTimeMs;
+		latestTargetMs = target;
 		if (!audio || audio.readyState === 0) return;
 
 		const now = performance.now();
@@ -74,6 +83,7 @@
 		const expectedTarget = lastTargetMs + (playing ? Math.max(0, now - lastTargetAt) : 0);
 		const jumped = playing && Math.abs(target - expectedTarget) > SEEK_JUMP_MS;
 		const drift = audio.currentTime * 1000 - target;
+		driftMs = Number.isFinite(drift) ? Math.round(drift) : 0;
 
 		if (!playing) {
 			audio.playbackRate = 1;
@@ -99,12 +109,23 @@
 		void started.then(
 			() => {
 				error = null;
+				snapToClock(audio);
 			},
 			(playError) => {
 				if (playError instanceof DOMException && playError.name === 'AbortError') return;
 				error = playError instanceof Error ? playError.message : 'Audio playback was blocked.';
 			}
 		);
+	}
+
+	function snapToClock(audio: HTMLAudioElement) {
+		const target = latestTargetMs;
+		if (!Number.isFinite(audio.currentTime)) return;
+
+		const drift = audio.currentTime * 1000 - target;
+		if (Math.abs(drift) > PLAY_START_SNAP_MS) {
+			audio.currentTime = Math.max(0, target / 1000);
+		}
 	}
 
 	function handleLoadedMetadata() {
@@ -160,6 +181,14 @@
 			aria-label="Song audio volume"
 		/>
 		<span class="volume-value">{Math.round(volume * 100)}%</span>
+		{#if Math.abs(driftMs) > WARP_DEADBAND_MS}
+			<span
+				class="audio-drift"
+				title={`Audio is ${driftMs > 0 ? 'ahead of' : 'behind'} the song clock`}
+			>
+				{driftMs > 0 ? '+' : '−'}{Math.abs(driftMs)} ms
+			</span>
+		{/if}
 	</div>
 
 	{#if error}
@@ -203,6 +232,14 @@
 	.volume {
 		accent-color: var(--sg-accent);
 		width: min(220px, 30vw);
+	}
+
+	.audio-drift {
+		color: var(--sg-warning, #ffd166);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+		min-width: 6ch;
+		text-align: right;
 	}
 
 	.volume-value {

@@ -14,21 +14,34 @@ subpixel cell/glyph placement; this viewer avoids it entirely.
 		DrumEventFlag,
 		DrumLane,
 		buildDrumBars,
-		millisecondsToTick,
-		tickToMilliseconds,
 		type DrumHit,
 		type DrumLaneId,
 		type DrumPattern
 	} from '@shared/parsers/tracks/DrumTabPattern';
+	import {
+		barBeatAtTick,
+		emptyDrumAlignment,
+		songMsToTick,
+		tickToSongMs,
+		type DrumAlignment
+	} from '@shared/parsers/tracks/DrumAlignment';
 
 	interface Props {
 		pattern: DrumPattern;
 		playbackTimeMs: number;
 		playing: boolean;
+		/** Stored on the drum track's configuration; absent means the pattern tempo map. */
+		alignment?: DrumAlignment;
 		onSeek?: (timeMs: number) => void;
 	}
 
-	let { pattern, playbackTimeMs, playing, onSeek }: Props = $props();
+	let {
+		pattern,
+		playbackTimeMs,
+		playing,
+		alignment = emptyDrumAlignment(),
+		onSeek
+	}: Props = $props();
 
 	const BEAT_WIDTH = 56;
 	const ROW_HEIGHT = 34;
@@ -45,8 +58,9 @@ subpixel cell/glyph placement; this viewer avoids it entirely.
 	const endTick = $derived(bars.length > 0 ? bars[bars.length - 1].endTick : 0);
 	const trackWidth = $derived(xForTick(endTick) + BEAT_WIDTH);
 
-	const currentTick = $derived(Math.min(millisecondsToTick(pattern, playbackTimeMs), endTick));
+	const currentTick = $derived(Math.min(songMsToTick(pattern, alignment, playbackTimeMs), endTick));
 	const offsetX = $derived(ANCHOR_PX - xForTick(currentTick));
+	const currentPosition = $derived(barBeatAtTick(pattern, currentTick));
 
 	const visibleStartX = $derived(-offsetX - WINDOW_BUFFER_PX);
 	const visibleEndX = $derived(viewportWidth - offsetX + WINDOW_BUFFER_PX);
@@ -138,6 +152,9 @@ subpixel cell/glyph placement; this viewer avoids it entirely.
 				{#if activeSection}
 					<span class="strip-active">{activeSection.name}</span>
 				{/if}
+				<span class="strip-position">
+					Bar {currentPosition.bar}{currentPosition.beat > 1 ? `.${currentPosition.beat}` : ''}
+				</span>
 			</div>
 			<div
 				class="drum-track"
@@ -158,7 +175,7 @@ subpixel cell/glyph placement; this viewer avoids it entirely.
 							class="section-label {section.tick === activeSection?.tick ? 'active' : ''}"
 							style="left: {xForTick(section.tick)}px"
 							title={onSeek ? `Jump to ${section.name}` : section.name}
-							onclick={() => onSeek?.(tickToMilliseconds(pattern, section.tick))}
+							onclick={() => onSeek?.(tickToSongMs(pattern, alignment, section.tick))}
 						>
 							{section.name}
 						</button>
@@ -276,6 +293,14 @@ subpixel cell/glyph placement; this viewer avoids it entirely.
 		border-bottom: 1px solid var(--sg-border-subtle, #2a3242);
 		overflow: hidden;
 		white-space: nowrap;
+	}
+
+	.strip-position {
+		margin-left: auto;
+		padding-right: 8px;
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+		color: var(--sg-text-muted, #9aa4b5);
 	}
 
 	.strip-active {
