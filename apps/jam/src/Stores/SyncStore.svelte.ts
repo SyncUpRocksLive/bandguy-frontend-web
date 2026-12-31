@@ -13,12 +13,15 @@ import {
 } from '@shared/parsers/tracks/MarkerCueTrack';
 import { isStaticTextTrack } from '@shared/parsers/tracks/TextTrack';
 import { isAudioTrack } from '@shared/parsers/tracks/AudioTrack';
+import { isDrumTabTrack } from '@shared/parsers/tracks/DrumTabTrack';
+import { decodeDrumPattern, type DrumPattern } from '@shared/parsers/tracks/DrumTabPattern';
 
 /** Support types of track data */
 export type TrackData =
 	| { type: 'audio' | 'binary'; content: Blob }
 	| { type: 'lyrics'; content: Lyric }
 	| { type: 'text'; content: string }
+	| { type: 'drumtab'; content: DrumPattern }
 	| { type: 'none'; content: undefined };
 
 /** Used for loading the track data */
@@ -165,6 +168,10 @@ function createSyncStore() {
 				trackState.data = { type: 'lyrics', content: lyricsParser(await blob.text()) };
 			} else if (isStaticTextTrack(track)) {
 				trackState.data = { type: 'text', content: await blob.text() };
+			} else if (isDrumTabTrack(track)) {
+				const decoded = decodeDrumPattern(new Uint8Array(await blob.arrayBuffer()));
+				if (!decoded.ok) throw new Error(decoded.error);
+				trackState.data = { type: 'drumtab', content: decoded.pattern };
 			} else {
 				trackState.error = `Unsupported format ${track.format}`;
 			}

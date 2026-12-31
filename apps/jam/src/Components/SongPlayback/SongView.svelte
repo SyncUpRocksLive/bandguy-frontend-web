@@ -6,6 +6,7 @@
 	import StaticTextViewer from "./StaticTextViewer.svelte";
 	import CueTrackBar from "./CueTrackBar.svelte";
 	import HostAudioPlayer from "./HostAudioPlayer.svelte";
+	import DrumTabViewer from "./DrumTabViewer.svelte";
 	import { SongPlayStatus } from "@/Types/Types";
 
 	interface Props {
@@ -27,7 +28,8 @@
 				track.error ||
 				track.loading ||
 				track.data?.type === "lyrics" ||
-				track.data?.type === "text",
+				track.data?.type === "text" ||
+				track.data?.type === "drumtab",
 		),
 	);
 
@@ -79,6 +81,13 @@
 						cueMarkers={$syncStore.currentSongMarkers ?? []}
 						tick={$syncStore.playbackTimeMilliseconds}
 					/>
+				{:else if !track.loading && track.data?.type === "drumtab"}
+					<DrumTabViewer
+						pattern={track.data.content}
+						playbackTimeMs={$syncStore.playbackTimeMilliseconds}
+						playing={$syncStore.songPlayStatus === SongPlayStatus.Play}
+						onSeek={readOnly ? undefined : seekTo}
+					/>
 				{/if}
 			</div>
 		{/each}
@@ -96,6 +105,7 @@
 		display: flex;
 		flex-direction: column;
 		height: 100%;
+		min-width: 0;
 		padding: 2px;
 		color: var(--sg-text-strong);
 	}

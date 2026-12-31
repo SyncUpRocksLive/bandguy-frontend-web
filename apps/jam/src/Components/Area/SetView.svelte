@@ -234,7 +234,7 @@
 	}
 
 	.sidebar {
-		width: 220px;
+		flex: 0 0 220px;
 		background: var(--sg-surface-sunken);
 		display: flex;
 		flex-direction: column;
@@ -324,6 +324,7 @@
 
 	.main-content {
 		flex: 1;
+		min-width: 0;
 		background: var(--sg-surface-sunken);
 		display: flex;
 		flex-direction: column;
