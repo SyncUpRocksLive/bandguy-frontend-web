@@ -5,9 +5,18 @@
 	import { auth } from "@shared/ui/stores/Auth.svelte";
 	import Login from "@shared/ui/components/Login.svelte";
 	import ToastHost from "@shared/ui/components/ToastHost.svelte";
+	import type { Component } from "svelte";
 	import { router } from "./Router.svelte";
+	import type { ViewArea } from "./Router.svelte";
 
 	const JAM_URL = "/jam";
+
+	const areaLoaders: Record<ViewArea, () => Promise<{ default: Component<any, any, any> }>> = {
+		Home: () => import("./Areas/Home.svelte"),
+		SongLibrary: () => import("./Areas/SongLibrary.svelte"),
+		Setlists: () => import("./Areas/Setlists.svelte"),
+		News: () => import("./Areas/News.svelte")
+	};
 </script>
 
 <Header />
@@ -17,7 +26,7 @@
 <AuthGate>
 	{#snippet authenticated()}
 		{#if auth.canAccessMixingStation}
-			{#await import(`./Areas/${router.route.area}.svelte`)}
+			{#await areaLoaders[router.route.area]()}
 				<!-- only show loading spinner if taking > 4 secs... -->
 			{:then module}
 				<svelte:component this={module.default} params={router.route.params} />

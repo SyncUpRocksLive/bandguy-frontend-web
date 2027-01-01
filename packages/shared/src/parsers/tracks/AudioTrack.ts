@@ -6,9 +6,9 @@
  */
 
 export const AUDIO_TRACK_FORMAT = 'Audio';
-// Basic tier ceilings. The API re-checks both and lowers the encoded bitrate to fit the stored cap.
-export const AUDIO_MAX_BYTES = 25 * 1024 * 1024;
-export const AUDIO_STORED_MAX_BYTES = 6 * 1024 * 1024;
+// Mirrors the API transport cap (AudioLimits.MaxUploadBytes). Per-tier caps are lower and are enforced
+// by the API; callers that know the plan pass the effective cap to scanAudioFile.
+export const AUDIO_UPLOAD_TRANSPORT_MAX_BYTES = 30 * 1024 * 1024;
 export const AUDIO_MAX_DURATION_SECONDS = 600;
 export const AUDIO_ACCEPT = '.mp3,.ogg,.webm,audio/mpeg,audio/ogg,audio/webm,video/webm';
 export const AUDIO_STORED_LABEL = 'Opus / WebM';
@@ -24,10 +24,14 @@ export type AudioScanResult =
 export type ProgressCallback = (percent: number) => void;
 export type AudioUploadProgress = (label: string, percent: number) => void;
 
-export async function scanAudioFile(file: File, onProgress?: ProgressCallback): Promise<AudioScanResult> {
+export async function scanAudioFile(
+	file: File,
+	onProgress?: ProgressCallback,
+	maxBytes: number = AUDIO_UPLOAD_TRANSPORT_MAX_BYTES
+): Promise<AudioScanResult> {
 	if (file.size === 0) return { ok: false, error: 'The file is empty.' };
-	if (file.size > AUDIO_MAX_BYTES)
-		return { ok: false, error: `Audio files are limited to ${AUDIO_MAX_BYTES / (1024 * 1024)} MB.` };
+	if (file.size > maxBytes)
+		return { ok: false, error: `Audio files are limited to ${Math.round(maxBytes / (1024 * 1024))} MB.` };
 
 	onProgress?.(10);
 

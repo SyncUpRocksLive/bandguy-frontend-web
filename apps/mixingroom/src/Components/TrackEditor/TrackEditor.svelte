@@ -27,7 +27,8 @@
 		oncreatetrack?: (
 			track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
 			uploadFile?: File,
-			onProgress?: AudioUploadProgress
+			onProgress?: AudioUploadProgress,
+			signal?: AbortSignal
 		) => Promise<boolean> | boolean | void;
 		onsavetrack?: (track: Track) => Promise<boolean>;
 	}
@@ -160,7 +161,8 @@
 	async function handleCreateTrack(
 		newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
 		uploadFile?: File,
-		onProgress?: AudioUploadProgress
+		onProgress?: AudioUploadProgress,
+		signal?: AbortSignal
 	) {
 		if (newTrack.format === MARKER_CUE_TRACK_FORMAT && primaryMarkerCueTrack) {
 			error = 'A Cue track already exists or is being created for this song.';
@@ -171,7 +173,7 @@
 		console.log('TrackEditor::handleCreateTrack() Creating new track with data:', newTrack);
 
 		try {
-			const created = await oncreatetrack?.(newTrack, uploadFile, onProgress);
+			const created = await oncreatetrack?.(newTrack, uploadFile, onProgress, signal);
 			if (created === false) {
 				error = 'Unable to create track.';
 				return false;

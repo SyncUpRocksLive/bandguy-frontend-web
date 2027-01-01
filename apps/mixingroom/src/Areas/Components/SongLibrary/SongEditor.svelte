@@ -143,7 +143,8 @@
 	async function handleCreateTrack(
 		newTrack: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
 		uploadFile?: File,
-		onProgress?: AudioUploadProgress
+		onProgress?: AudioUploadProgress,
+		signal?: AbortSignal
 	) : Promise<boolean> {
 		if (!song) return false;
 
@@ -197,6 +198,7 @@
 				onProgress?.('Uploading file', 0);
 				const upload = await uploadFilesetData(finalNewTrack, uploadFile, {
 					fileName: uploadFile.name,
+					signal,
 					onProgress: (percent) => onProgress?.('Uploading file', percent)
 				});
 
@@ -205,10 +207,15 @@
 					return false;
 				}
 
-				finalNewTrack.fileSetId = upload.value.filesetId;
-				finalNewTrack.versionNumber = upload.value.versionNumber;
-				finalNewTrack.fileSizeBytes = uploadFile.size;
-				tracks = sortEditorTracks([...tracks]);
+				// Replace the track instead of mutating it: it already sits inside `$state`, so writing to this object
+				// would not notify the editor that the fileset arrived (it kept saying "No audio uploaded").
+				const uploaded: Track = {
+					...finalNewTrack,
+					fileSetId: upload.value.filesetId,
+					versionNumber: upload.value.versionNumber,
+					fileSizeBytes: uploadFile.size
+				};
+				tracks = sortEditorTracks(replaceEditorTrack(tracks, uploaded));
 			}
 
 			updateRouteOnNewSong();

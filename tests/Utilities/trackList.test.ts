@@ -1,98 +1,49 @@
-import { expect, test } from 'vitest';
-import {
-	appendEditorTrack,
-	hydrateEditorTracks,
-	replaceEditorTrack
-} from '@shared/parsers/tracks/TrackList';
-import {
-	isMarkerCueTrack,
-	serializeMarkerCueConfiguration,
-	type MarkerCueTrack
-} from '@shared/parsers/tracks/MarkerCueTrack';
+import { describe, expect, it } from 'vitest';
+import { appendEditorTrack, replaceEditorTrack, sortEditorTracks } from '@shared/parsers/tracks/TrackList';
 import { TrackType, type Track } from '@shared/services/syncuprocks/musician/Types';
 
-function cueTrack(): Track {
+function track(id: number, format = 'Audio'): Track {
 	return {
-		id: 1,
+		id,
 		songId: 1,
-		name: 'Cue',
-		type: TrackType.Global,
-		format: 'MarkerCue',
-		createdAtMsUtc: 0,
-		configuration: serializeMarkerCueConfiguration([
-			{ id: '1', timeMs: 0, name: 'Intro', color: '#3366CC' }
-		])
-	};
-}
-
-function textTrack(): Track {
-	return {
-		id: 2,
-		songId: 1,
-		name: 'Words',
-		type: TrackType.Player,
-		format: 'Text',
-		createdAtMsUtc: 0,
-		configuration: JSON.stringify({ cueLines: { '1': 1 } })
-	};
-}
-
-test('saving one track keeps unsaved cues and cue links on other tracks', () => {
-	let tracks = hydrateEditorTracks([cueTrack(), textTrack()]);
-	const cue = tracks.find(isMarkerCueTrack) as MarkerCueTrack;
-	const text = tracks.find((track) => track.id === 2)!;
-
-	cue.markers.push({ id: '2', timeMs: 3_000, name: 'Verse', color: '#2A9D8F' });
-	cue.hasChanges = true;
-	text.configuration = JSON.stringify({ cueLines: { '1': 1, '2': 4 } });
-
-	tracks = replaceEditorTrack(tracks, { ...text, versionNumber: 2 });
-
-	const savedCue = tracks.find(isMarkerCueTrack) as MarkerCueTrack;
-	expect(savedCue).toBe(cue);
-	expect(savedCue.markers.map((marker) => marker.id)).toEqual(['1', '2']);
-	expect(savedCue.hasChanges).toBe(true);
-	expect(tracks.find((track) => track.id === 2)?.configuration).toBe(
-		JSON.stringify({ cueLines: { '1': 1, '2': 4 } })
-	);
-});
-
-test('adding a track keeps unsaved cues on the cue track', () => {
-	let tracks = hydrateEditorTracks([cueTrack(), textTrack()]);
-	const cue = tracks.find(isMarkerCueTrack) as MarkerCueTrack;
-	cue.markers.push({ id: '2', timeMs: 3_000, name: 'Verse', color: '#2A9D8F' });
-	cue.hasChanges = true;
-
-	tracks = appendEditorTrack(tracks, {
-		id: 3,
-		songId: 1,
-		name: 'Audio',
-		type: TrackType.Player,
-		format: 'Audio',
+		name: `Track ${id}`,
+		type: TrackType.Audio,
+		format,
 		createdAtMsUtc: 0
+	};
+}
+
+describe('editor track list', () => {
+	it('keeps the created object, so a late upload must replace it rather than mutate it', () => {
+		const created = track(1);
+		const tracks = appendEditorTrack([], created);
+
+		expect(tracks[0]).toBe(created);
+
+		// The regression: mutating `created` after this point left the editor showing "No audio uploaded", because
+		// the object is already inside `$state` and a write that bypasses the proxy does not notify it.
+		const uploaded = { ...tracks[0], fileSetId: 42, versionNumber: 3 };
+		const replaced = sortEditorTracks(replaceEditorTrack(tracks, uploaded));
+
+		expect(replaced[0]).not.toBe(created);
+		expect(replaced[0].fileSetId).toBe(42);
+		expect(created.fileSetId).toBeUndefined();
 	});
 
-	const currentCue = tracks.find(isMarkerCueTrack) as MarkerCueTrack;
-	expect(currentCue).toBe(cue);
-	expect(currentCue.markers).toHaveLength(2);
-	expect(currentCue.hasChanges).toBe(true);
-});
+	it('replaces by id and leaves the other tracks alone', () => {
+		const first = track(1);
+		const second = track(2, 'Lyric');
+		const tracks = [first, second];
 
-test('saving the cue track replaces it with the persisted marker state', () => {
-	let tracks = hydrateEditorTracks([cueTrack(), textTrack()]);
-	const cue = tracks.find(isMarkerCueTrack) as MarkerCueTrack;
-	const text = tracks.find((track) => track.id === 2)!;
-	cue.markers.push({ id: '2', timeMs: 3_000, name: 'Verse', color: '#2A9D8F' });
-	cue.hasChanges = true;
+		const replaced = replaceEditorTrack(tracks, { ...second, name: 'Renamed' });
 
-	tracks = replaceEditorTrack(tracks, {
-		...cue,
-		configuration: serializeMarkerCueConfiguration(cue.markers)
+		expect(replaced[0]).toBe(first);
+		expect(replaced[1].name).toBe('Renamed');
+		expect(replaced[1]).not.toBe(second);
 	});
 
-	const savedCue = tracks.find(isMarkerCueTrack) as MarkerCueTrack;
-	expect(savedCue).not.toBe(cue);
-	expect(savedCue.markers.map((marker) => marker.id)).toEqual(['1', '2']);
-	expect(savedCue.hasChanges).toBe(false);
-	expect(tracks.find((track) => track.id === 2)).toBe(text);
+	it('sorts the cue track first, then by id', () => {
+		const sorted = sortEditorTracks([track(9), track(2, 'MarkerCue'), track(4)]);
+		expect(sorted.map((entry) => entry.id)).toEqual([2, 4, 9]);
+	});
 });

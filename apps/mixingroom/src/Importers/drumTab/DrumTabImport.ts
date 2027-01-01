@@ -14,9 +14,8 @@ import {
 } from '@shared/parsers/tracks/DrumTabPattern';
 
 export const DRUM_IMPORTER_VERSION = 3;
-// Source scores are parsed in the browser and never uploaded, so this is a memory/UI guard only.
-// The compact pattern that is uploaded has its own 1 MB cap.
-export const DRUM_IMPORT_MAX_BYTES = 64 * 1024 * 1024;
+// No source size cap: the score is parsed in the browser and never uploaded, and the compact pattern that is
+// stored is bounded by DRUM_PATTERN_MAX_BYTES / DRUM_PATTERN_MAX_BARS instead.
 export const DRUM_IMPORT_ACCEPT = '.gp3,.gp4,.gp5,.gpx,.gp,.musicxml,.xml,.mxl';
 
 const utf8Encoder = new TextEncoder();
@@ -419,11 +418,6 @@ interface MidiEventLike {
 
 export async function importDrumTabFile(file: File): Promise<DrumImportOutcome> {
 	if (file.size === 0) return { ok: false, error: 'The file is empty.' };
-	if (file.size > DRUM_IMPORT_MAX_BYTES)
-		return {
-			ok: false,
-			error: `This source file is ${(file.size / (1024 * 1024)).toFixed(1)} MB; the local importer accepts up to ${DRUM_IMPORT_MAX_BYTES / (1024 * 1024)} MB. The source is not uploaded - only the compact drum pattern is stored.`
-		};
 
 	let bytes: Uint8Array;
 	try {

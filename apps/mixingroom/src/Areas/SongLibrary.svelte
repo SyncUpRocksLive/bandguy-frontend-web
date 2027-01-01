@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { auth } from "@shared/ui/stores/Auth.svelte";
-	import { msToHMS } from "@shared/display/DisplayHelpers";
+	import { formatBytes, msToHMS } from "@shared/display/DisplayHelpers";
 	import { deleteSong, getSongExportUrl, getSongsOverview } from "@shared/services/syncuprocks/musician/Api";
 	import type { SongOverview } from "@shared/services/syncuprocks/musician/Types";
 	import BasicTableEdit, { type TableConfig } from "@/Components/BasicTableEdit.svelte";
@@ -34,6 +34,12 @@
 				display: (song) => song.durationMs ? msToHMS(song.durationMs) : ''
 			},
 			{
+				key: 'totalSizeBytes',
+				header: 'Size',
+				width: '0.6fr',
+				display: (song) => formatBytes(song.totalSizeBytes)
+			},
+			{
 				key: 'createdAtMsUtc',
 				header: 'Created',
 				width: '1fr',
@@ -44,6 +50,7 @@
 		createButtonText: 'Create New',
 		deleteButtonText: 'Delete',
 		confirmDeleteMessage: (song) => `Are you sure you want to delete "${song.name}"? Important: all tracks will be deleted - this is not undoable`,
+		confirmExportMessage: (song) => `Export "${song.name}" and its tracks to a zip archive? This downloads the full song.`,
 		getItemId: (song) => song.id,
 		getItemDisplayName: (song) => song.name
 	};

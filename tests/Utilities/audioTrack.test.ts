@@ -47,11 +47,20 @@ describe('scanAudioFile', () => {
 
 	it('rejects a file over the size cap', async () => {
 		const file = new File(['x'], 'big.mp3', { type: 'audio/mpeg' });
-		Object.defineProperty(file, 'size', { value: 26 * 1024 * 1024 });
+		Object.defineProperty(file, 'size', { value: 31 * 1024 * 1024 });
 
 		const result = await scanAudioFile(file);
 		expect(result.ok).toBe(false);
-		expect(result.ok === false && result.error).toContain('25 MB');
+		expect(result.ok === false && result.error).toContain('30 MB');
+	});
+
+	it('rejects a file over a caller-supplied tier cap', async () => {
+		const file = new File(['x'], 'big.mp3', { type: 'audio/mpeg' });
+		Object.defineProperty(file, 'size', { value: 13 * 1024 * 1024 });
+
+		const result = await scanAudioFile(file, undefined, 12 * 1024 * 1024);
+		expect(result.ok).toBe(false);
+		expect(result.ok === false && result.error).toContain('12 MB');
 	});
 
 	it('rejects bytes that are not mp3 or ogg', async () => {

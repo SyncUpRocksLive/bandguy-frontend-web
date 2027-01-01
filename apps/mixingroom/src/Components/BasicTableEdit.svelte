@@ -23,6 +23,7 @@
 		createButtonText?: string;
 		deleteButtonText?: string;
 		confirmDeleteMessage?: (item: T) => string;
+		confirmExportMessage?: (item: T) => string;
 		getItemId: (item: T) => string | number;
 		getItemDisplayName?: (item: T) => string;
 		allowEditing?: boolean;
@@ -67,6 +68,8 @@
 	let editingValues: Record<string, any> = $state({});
 	let showDeleteConfirm = $state(false);
 	let itemToDelete: any = $state(null);
+	let showExportConfirm = $state(false);
+	let itemToExport: any = $state(null);
 
 	// Filter items based on search query
 	let filteredItems = $derived(items.filter(item => {
@@ -118,6 +121,21 @@
 	function cancelDelete() {
 		showDeleteConfirm = false;
 		itemToDelete = null;
+	}
+
+	function handleExportClick(item: any) {
+		itemToExport = item;
+		showExportConfirm = true;
+	}
+
+	function confirmExport() {
+		if (itemToExport) onexport?.(itemToExport);
+		cancelExport();
+	}
+
+	function cancelExport() {
+		showExportConfirm = false;
+		itemToExport = null;
 	}
 
 	export async function startEdit(item: any) {
@@ -282,7 +300,7 @@
 								{#if onexport}
 									<button
 										class="btn-small btn-edit"
-										onclick={(e) => { e.stopPropagation(); onexport(item); }}
+										onclick={(e) => { e.stopPropagation(); handleExportClick(item); }}
 										title="Export"
 										aria-label="Export"><Icon name="download" /></button>
 								{/if}
@@ -307,6 +325,24 @@
 				<div class="modal-buttons">
 					<button class="btn btn-danger" onclick={confirmDelete}>Delete</button>
 					<button class="btn btn-secondary" onclick={cancelDelete}>Cancel</button>
+				</div>
+			</div>
+		</div>
+	{/if}
+
+	{#if showExportConfirm}
+		<div class="modal-overlay" onclick={cancelExport}>
+			<div class="modal-dialog" onclick={(e) => e.stopPropagation()}>
+				<h4>Export To Zip?</h4>
+				<p>
+					{config.confirmExportMessage ?
+						config.confirmExportMessage(itemToExport) :
+						'This downloads a zip archive of the item.'
+					}
+				</p>
+				<div class="modal-buttons">
+					<button class="btn btn-primary" onclick={confirmExport}>Yes</button>
+					<button class="btn btn-secondary" onclick={cancelExport}>No</button>
 				</div>
 			</div>
 		</div>

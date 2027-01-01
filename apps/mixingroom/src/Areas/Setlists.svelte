@@ -57,6 +57,7 @@
 		createButtonText: 'Create New',
 		deleteButtonText: 'Delete',
 		confirmDeleteMessage: (set) => `Are you sure you want to delete "${set.name}"? Important: Songs will not be deleted`,
+		confirmExportMessage: (set) => `Export "${set.name}" and all of its songs to a zip archive? This downloads every song in the setlist.`,
 		getItemId: (set) => set.id,
 		getItemDisplayName: (set) => set.name,
 		allowEditing: true

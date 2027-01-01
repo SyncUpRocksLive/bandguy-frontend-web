@@ -2,7 +2,6 @@
 	import Band from "@/Assets/Band.svelte";
 	import Setlists from "@/Assets/Setlists.svelte";
 	import SongLibrary from "@/Assets/SongLibrary.svelte";
-	import Notebook from "@/Assets/Notebook.svelte";
 	import News from "@/Assets/News.svelte";
 	import { router } from "@/Router.svelte";
 </script>
@@ -53,27 +52,14 @@
 
 			<div class="control-item">
 				<div class="icon">
-					<Notebook size={84} color="white"/>
-				</div>
-				<h4>Notebook</h4>
-				<p>
-					Record and manage scratch notes... favorite songs, setlist
-					ideas, or just jot down thoughts for your next practice
-					session.
-				</p>
-				<button
-					class="control-btn"
-					onclick={() => router.navigate("Notes")}>Open Notes</button
-				>
-			</div>
-
-			<div class="control-item">
-				<div class="icon">
 					<News size={84} color="white"/>
 				</div>
 				<h4>News!</h4>
 				<p>Stay updated with the latest news and announcements.</p>
-				<button class="control-btn" disabled>Coming Soon</button>
+				<button
+					class="control-btn"
+					onclick={() => router.navigate("News")}>NEWS</button
+				>
 			</div>
 		</div>
 	</div>

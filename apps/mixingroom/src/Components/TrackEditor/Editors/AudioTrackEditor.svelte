@@ -7,7 +7,8 @@ not take part in the track-level save/revert flow.
 	import type { Track } from '@shared/services/syncuprocks/musician/Types';
 	import { uploadFilesetData } from '@shared/services/syncuprocks/musician/Api';
 	import AudioTrackPreview from '@/Components/TrackEditor/AudioTrackPreview.svelte';
-	import { AUDIO_ACCEPT, AUDIO_STORED_LABEL, scanAudioFile } from '@shared/parsers/tracks/AudioTrack';
+	import { AUDIO_ACCEPT, AUDIO_STORED_LABEL, AUDIO_UPLOAD_TRANSPORT_MAX_BYTES, scanAudioFile } from '@shared/parsers/tracks/AudioTrack';
+	import { audioUploadMaxBytes, toMegabytes } from '@/Stores/AudioUploadLimit';
 	import TrackMetadata from '@/Components/TrackEditor/TrackMetadata.svelte';
 	import { getAudioDurationMs, setAudioDurationMs } from '@/Stores/AudioBlobCache';
 	import { msToHMS } from '@shared/display/DisplayHelpers';
@@ -26,6 +27,13 @@ not take part in the track-level save/revert flow.
 	let error = $state<string | null>(null);
 	let lengthMs = $state<number | null>(null);
 	let lengthLoading = $state(false);
+	let audioMaxBytes = $state(AUDIO_UPLOAD_TRANSPORT_MAX_BYTES);
+	let uploadAbort = $state<AbortController | null>(null);
+	let uploadCancelled = $state(false);
+
+	$effect(() => {
+		void audioUploadMaxBytes().then((bytes) => (audioMaxBytes = bytes));
+	});
 
 	$effect(() => {
 		const filesetId = track.fileSetId;
@@ -59,9 +67,15 @@ not take part in the track-level save/revert flow.
 		busy = true;
 		status = 'Checking file';
 		progress = 0;
+		uploadCancelled = false;
+
+		const controller = new AbortController();
+		uploadAbort = controller;
+
+		audioMaxBytes = await audioUploadMaxBytes();
 
 		try {
-			const scan = await scanAudioFile(file, (percent) => (progress = percent));
+			const scan = await scanAudioFile(file, (percent) => (progress = percent), audioMaxBytes);
 			if (!scan.ok) {
 				error = scan.error;
 				toast.error(`Could not use "${file.name}"`, scan.error);
@@ -73,8 +87,11 @@ not take part in the track-level save/revert flow.
 
 			const upload = await uploadFilesetData(track, file, {
 				fileName: file.name,
+				signal: controller.signal,
 				onProgress: (percent) => (progress = percent)
 			});
+
+			if (uploadCancelled) return;
 
 			if (!upload.ok) {
 				error = upload.error.message;
@@ -93,8 +110,15 @@ not take part in the track-level save/revert flow.
 			status = `Uploaded - ${Math.round(scan.durationSeconds)}s`;
 			toast.success(`Audio saved for "${track.name}"`);
 		} finally {
+			uploadAbort = null;
 			busy = false;
 		}
+	}
+
+	function handleAbortUpload() {
+		uploadCancelled = true;
+		uploadAbort?.abort();
+		status = 'Upload cancelled';
 	}
 </script>
 
@@ -132,13 +156,14 @@ not take part in the track-level save/revert flow.
 				hidden
 			/>
 		</label>
-		<span class="hint">mp3, ogg or webm, up to 25 MB / 10 minutes</span>
+		<span class="hint">mp3, ogg or webm, up to {toMegabytes(audioMaxBytes)} MB / 10 minutes</span>
 	</div>
 
 	{#if busy && status}
 		<div class="upload-progress">
 			<span>{status} - {progress}%</span>
 			<progress max="100" value={progress}></progress>
+			<button class="btn-cancel" type="button" onclick={handleAbortUpload}>Cancel</button>
 		</div>
 	{:else if status && !error}
 		<span class="status">{status}</span>
@@ -194,13 +219,35 @@ not take part in the track-level save/revert flow.
 
 	.upload-progress {
 		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
 		font-size: 0.85rem;
 	}
 
+	.upload-progress > span {
+		flex: 0 0 100%;
+	}
+
 	.upload-progress progress {
+		flex: 1 1 auto;
 		width: 100%;
+	}
+
+	.btn-cancel {
+		flex: 0 0 auto;
+		border: 1px solid var(--sg-border, #555);
+		border-radius: 6px;
+		padding: 0.2rem 0.6rem;
+		background: transparent;
+		color: inherit;
+		font-size: 0.85rem;
+		cursor: pointer;
+	}
+
+	.btn-cancel:hover,
+	.btn-cancel:focus-visible {
+		background: var(--sg-surface-hover, rgba(255, 255, 255, 0.08));
 	}
 
 	.status {

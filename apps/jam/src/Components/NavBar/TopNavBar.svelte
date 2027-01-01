@@ -118,6 +118,7 @@
 {/if}
 
 <style>
+
 	.connection-status {
 		color: var(--sg-text);
 		font-size: 0.8rem;

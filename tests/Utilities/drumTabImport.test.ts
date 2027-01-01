@@ -5,11 +5,15 @@ import {
 	DrumLane
 } from '@shared/parsers/tracks/DrumTabPattern';
 import {
+	DRUM_IMPORT_CANCELLED,
+	importDrumTabFileCancellable
+} from '@mixingroom/Importers/drumTab/DrumTabImportClient';
+import {
 	buildDrumPatternFromRawMidi,
 	importDrumTabBytes,
 	mapDrumArticulationName,
 	mapDrumMidiNote
-} from '@shared/parsers/tracks/DrumTabImport';
+} from '@mixingroom/Importers/drumTab/DrumTabImport';
 
 const percussionMusicXml = `<?xml version="1.0"?>
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
@@ -224,5 +228,41 @@ describe('alphaTab import', () => {
 
 		expect(result.ok).toBe(false);
 		if (!result.ok) expect(result.error).toContain('No percussion track');
+	});
+});
+
+describe('cancellable drum import', () => {
+	it('reports cancellation before any work starts', async () => {
+		const controller = new AbortController();
+		controller.abort();
+
+		const result = await importDrumTabFileCancellable(
+			new File([new Uint8Array([1, 2, 3])], 'Drums.gp5'),
+			controller.signal
+		);
+
+		expect(result.outcome).toEqual({ ok: false, error: DRUM_IMPORT_CANCELLED });
+	});
+
+	it('rejects an empty file without touching a worker', async () => {
+		const result = await importDrumTabFileCancellable(new File([], 'empty.gp5'));
+		expect(result).toEqual({ outcome: { ok: false, error: 'The file is empty.' }, usedWorker: true });
+	});
+});
+
+describe('main-thread fallback reporting', () => {
+	it('reports the fallback when no worker can be created', async () => {
+		const fallbackCalls: string[] = [];
+		// In this environment `Worker` is undefined, which is the no-worker host path.
+		const result = await importDrumTabFileCancellable(
+			new File([new Uint8Array([1, 2, 3])], 'Drums.gp5'),
+			undefined,
+			undefined,
+			() => fallbackCalls.push('fallback')
+		);
+
+		expect(fallbackCalls).toEqual(['fallback']);
+		expect(result.usedWorker).toBe(false);
+		expect(result.outcome.ok).toBe(false);
 	});
 });

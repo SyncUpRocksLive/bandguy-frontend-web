@@ -6,7 +6,9 @@ export interface SongOverview {
     tracks?: number,
 	createdAtMsUtc?: number;
 	durationMs?: number,
-	configuration?: string
+	configuration?: string,
+	/** Current version bytes of every active track file on the song. */
+	totalSizeBytes?: number
 }
 
 export interface SetOverview {
@@ -15,6 +17,14 @@ export interface SetOverview {
 	name: string;
 	createdAtMsUtc: number;
 	songs: SongOverview[];
+}
+
+/** Sent when creating/renaming a setlist. */
+export interface SetOverviewSaved {
+	musicianId: number;
+	id: number;
+	name: string;
+	createdAtMsUtc: number;
 }
 
 /**
@@ -62,6 +72,8 @@ export interface SetComplete {
 	name: string;
 	createdAtMsUtc: number;
 	songs: Song[];
+	/** Setlist pacing JSON: per-gap count-in / break. See @shared/setlist/SetlistConfiguration. */
+	configuration?: string | null;
 }
 
 export interface MusicianCurrentUsage {
@@ -75,6 +87,7 @@ export interface MusicianCurrentUsage {
 export interface MusicianPlanLimits {
 	setlists: number;
 	songs: number;
+	bands: number;
 	activeJamSessions: number;
 	clientsPerJam: number;
 	audioTracksPerSong: number;

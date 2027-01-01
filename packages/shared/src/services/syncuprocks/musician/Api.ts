@@ -161,6 +161,27 @@ export const saveSetsOverview = async (setId: number, setlistSongs: SongOverview
 export const getSongExportUrl = (songId: number): string => `/api/musician/songs/${songId}/export`;
 
 /** Direct download URL for the server-built setlist archive. */
+/**
+ * Setlist pacing (per-gap count-in / break). Stored on the setlist, so it is saved independently of the songs.
+ */
+export const saveSetlistConfiguration = async (setId: number, configuration: string | null) : Promise<Result<boolean>> => {
+	const response = await fetch(`/api/musician/sets/${setId}/configuration`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ configuration })
+	});
+	let error = await checkHttpResponse(response, 'saving setlist configuration');
+	if (error)
+		return { ok: false, error };
+
+	const data: ApiResponseBase<boolean> = await response.json();
+	error = checkErrorResponse(data, 'saving setlist configuration', true);
+	if (error)
+		return { ok: false, error };
+
+	return { ok: true, value: data.data! };
+};
+
 export const getSetlistExportUrl = (setlistId: number): string => `/api/musician/sets/${setlistId}/export`;
 
 export const getSongsOverview = async () : Promise<Result<SongOverview[]>> => {
@@ -383,6 +404,7 @@ export const getFilesetDataByVersion = async (filesetId: number, fileVersion?: n
 export interface UploadProgressOptions {
 	fileName?: string;
 	onProgress?: (percent: number) => void;
+	signal?: AbortSignal;
 }
 
 export const uploadFilesetData = async (
@@ -418,6 +440,15 @@ export const uploadFilesetData = async (
 
         xhr.onerror = () => resolve(new Error('Network error while uploading the file.'));
         xhr.onabort = () => resolve(new Error('The upload was cancelled.'));
+
+        const signal = options.signal;
+        const abort = () => xhr.abort();
+        if (signal?.aborted) {
+            resolve(new Error('The upload was cancelled.'));
+            return;
+        }
+        signal?.addEventListener('abort', abort, { once: true });
+        xhr.addEventListener('loadend', () => signal?.removeEventListener('abort', abort));
 
         xhr.send(formData);
     });

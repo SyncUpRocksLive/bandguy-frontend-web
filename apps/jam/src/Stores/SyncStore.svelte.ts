@@ -65,6 +65,7 @@ function createSyncStore() {
 	// Local mirror of the state
 	let state: SyncStoreItems;
 	let previousStatus: SongPlayStatus;
+	let previousSongId: number | undefined;
 	let timerId: number | null = null;
 	let lastTick: number = 0;
 
@@ -80,29 +81,29 @@ function createSyncStore() {
 
 	// Keep the local mirror updated
 	const unsubscribe = subscribe((value) => {
-		// 1. Detect if SongPlayStatus has changed
+		// 1. Detect what changed
 		const statusChanged = previousStatus !== value.songPlayStatus;
-		
+		const songChanged = previousSongId !== value.currentSongId;
+
 		// 2. Update the mirror and tracker
 		state = value;
 		previousStatus = value.songPlayStatus;
+		previousSongId = value.currentSongId;
 
 		if (!state.currentSong) {
 			stopEngine();
 			return;
 		}
 
-		// 3. Act on the change
+		// 3. Act on the change. The clock stops at end-of-song, so a song change has to restart it.
 		if (statusChanged) {
 			if (state.songPlayStatus === SongPlayStatus.Play) {
 				startEngine();
 			} else {
 				stopEngine();
 			}
-		}
-
-		if (state.playbackTimeMilliseconds >= state.currentSong.durationMilliseconds) {
-			// TODO: Emit song finished - 
+		} else if (songChanged && state.songPlayStatus === SongPlayStatus.Play) {
+			startEngine();
 		}
 	});
 
@@ -150,13 +151,17 @@ function createSyncStore() {
 		const delta = now - lastTick;
 		lastTick = now;
 
-		// Update the store directly
-		update((s) => ({
-			...s,
-			playbackTimeMilliseconds: s.playbackTimeMilliseconds + delta
-		}));
+		const nextTime = (state?.playbackTimeMilliseconds ?? 0) + delta;
+		const duration = state?.currentSong?.durationMilliseconds;
 
-		// Request the next frame
+		// Stop on the song's own end so listeners see a stable "finished" time.
+		if (duration !== undefined && nextTime >= duration) {
+			update((s) => ({ ...s, playbackTimeMilliseconds: duration }));
+			stopEngine();
+			return;
+		}
+
+		update((s) => ({ ...s, playbackTimeMilliseconds: nextTime }));
 		timerId = requestAnimationFrame(tick);
 	}
 

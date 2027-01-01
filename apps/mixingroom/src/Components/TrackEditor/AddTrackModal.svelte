@@ -13,11 +13,12 @@ Model dialog used to add new tracks to a song
 	} from '@shared/parsers/tracks/MarkerCueTrack';
 	import {
 		AUDIO_ACCEPT,
-		AUDIO_MAX_BYTES,
 		AUDIO_TRACK_FORMAT,
+		AUDIO_UPLOAD_TRANSPORT_MAX_BYTES,
 		scanAudioFile,
 		type AudioUploadProgress
 	} from '@shared/parsers/tracks/AudioTrack';
+	import { audioUploadMaxBytes, toMegabytes } from '@/Stores/AudioUploadLimit';
 	import {
 		DRUM_PATTERN_CONTENT_TYPE,
 		DRUM_PATTERN_FILE_EXTENSION,
@@ -27,16 +28,18 @@ Model dialog used to add new tracks to a song
 	import {
 		DRUM_IMPORT_ACCEPT,
 		DRUM_IMPORTER_VERSION,
-		importDrumTabFile,
 		type DrumImportResult
-	} from '@shared/parsers/tracks/DrumTabImport';
+	} from '@/Importers/drumTab/DrumTabImport';
+	import { DRUM_IMPORT_CANCELLED, importDrumTabFileCancellable } from '@/Importers/drumTab/DrumTabImportClient';
 	import { writeDrumTabConfiguration } from '@shared/parsers/tracks/DrumTabTrack';
+	import { onMount } from 'svelte';
 
 	interface Props {
 		oncreate?: (
 			track: Omit<Track, 'songId' | 'fileSetId' | 'id' | 'createdAtMsUtc'>,
 			uploadFile?: File,
-			onProgress?: AudioUploadProgress
+			onProgress?: AudioUploadProgress,
+			signal?: AbortSignal
 		) => Promise<boolean> | void;
 		oncancel?: () => void;
 		cueTrackUnavailable?: boolean;
@@ -61,12 +64,22 @@ Model dialog used to add new tracks to a song
 	let audioFile = $state<File | null>(null);
 	let audioScan = $state<'idle' | 'scanning' | 'ok' | 'error'>('idle');
 	let audioMessage = $state('');
+	let audioMaxBytes = $state(AUDIO_UPLOAD_TRANSPORT_MAX_BYTES);
+
+	onMount(() => {
+		void audioUploadMaxBytes().then((bytes) => (audioMaxBytes = bytes));
+	});
 	let drumFile = $state<File | null>(null);
 	let drumBusy = $state(false);
 	let drumError = $state('');
 	let drumMessage = $state('');
 	let drumImport = $state<DrumImportResult | null>(null);
 	let drumTrackIndex = $state(0);
+	let drumAbort: AbortController | null = null;
+	/** Set when the import had to fall back to the main thread: a synchronous parse cannot be cancelled. */
+	let drumMainThread = $state(false);
+	let createAbort: AbortController | null = null;
+	let createCancellable = $state(false);
 	let busy = $state(false);
 	let progressLabel = $state('');
 	let progress = $state(0);
@@ -113,12 +126,12 @@ Model dialog used to add new tracks to a song
 	const markerCueFormatOptions = [
 		{ value: MARKER_CUE_TRACK_FORMAT, label: 'Marker/Cue list', description: 'Shared song-time section markers and seek targets', help: '' }
 	];
-	const audioFormatOption = {
+	const audioFormatOption = $derived({
 		value: AUDIO_TRACK_FORMAT,
 		label: 'Audio File',
-		description: 'mp3, ogg or webm, up to 25 MB / 10 minutes. Converted to Opus on upload',
+		description: `mp3, ogg or webm, up to ${toMegabytes(audioMaxBytes)} MB / 10 minutes. Converted to Opus on upload`,
 		help: ''
-	};
+	});
 	const drumFormatOption = {
 		value: DRUM_TAB_TRACK_FORMAT,
 		label: 'Drum tab',
@@ -229,15 +242,22 @@ Model dialog used to add new tracks to a song
 					: configuration
 			};
 
+			const controller = new AbortController();
+			createAbort = controller;
+			createCancellable = uploadFile !== undefined;
+
 			const created = await oncreate?.(
 				newTrack,
 				uploadFile,
 				(label, percent) => {
 					progressLabel = label;
 					progress = percent;
-				}
+				},
+				controller.signal
 			);
-			if (created === false && !errors.type)
+			if (controller.signal.aborted)
+				errors = { type: 'Upload cancelled. If the track was created, upload its file from the track editor.' };
+			else if (created === false && !errors.type)
 				errors = { type: 'The track could not be saved.' };
 		} catch (createError) {
 			errors = {
@@ -247,8 +267,15 @@ Model dialog used to add new tracks to a song
 					: 'The track could not be created.'
 			};
 		} finally {
+			createAbort = null;
+			createCancellable = false;
 			busy = false;
 		}
+	}
+
+	function handleAbort() {
+		drumAbort?.abort();
+		createAbort?.abort();
 	}
 
 	async function handleAudioSelected(event: Event) {
@@ -259,9 +286,11 @@ Model dialog used to add new tracks to a song
 		audioMessage = '';
 
 		if (!file) return;
-		if (file.size > AUDIO_MAX_BYTES) {
+
+		audioMaxBytes = await audioUploadMaxBytes();
+		if (file.size > audioMaxBytes) {
 			audioScan = 'error';
-			audioMessage = `Audio files are limited to ${AUDIO_MAX_BYTES / (1024 * 1024)} MB.`;
+			audioMessage = `Audio files are limited to ${toMegabytes(audioMaxBytes)} MB on your plan.`;
 			return;
 		}
 
@@ -269,7 +298,7 @@ Model dialog used to add new tracks to a song
 		progressLabel = 'Checking file';
 		progress = 0;
 
-		const result = await scanAudioFile(file, (percent) => (progress = percent));
+		const result = await scanAudioFile(file, (percent) => (progress = percent), audioMaxBytes);
 		if (!result.ok) {
 			audioScan = 'error';
 			audioMessage = result.error;
@@ -293,13 +322,30 @@ Model dialog used to add new tracks to a song
 		if (!file) return;
 
 		drumBusy = true;
+		drumMainThread = false;
 		progressLabel = 'Reading score';
 		progress = 0;
 
+		const controller = new AbortController();
+		drumAbort = controller;
+
 		try {
-			const result = await importDrumTabFile(file);
+			const { outcome: result } = await importDrumTabFileCancellable(
+				file,
+				controller.signal,
+				(update) => {
+					progressLabel = update.stage === 'reading' ? 'Reading score' : 'Converting score';
+					progress = update.percent;
+				},
+				() => {
+					// Main-thread parse: the page is blocked, so the cancel button would do nothing.
+					drumMainThread = true;
+					progressLabel = 'Converting score (this can take a moment)';
+				}
+			);
 			if (!result.ok) {
-				drumError = result.error;
+				if (result.error === DRUM_IMPORT_CANCELLED) drumMessage = DRUM_IMPORT_CANCELLED;
+				else drumError = result.error;
 				return;
 			}
 
@@ -317,13 +363,16 @@ Model dialog used to add new tracks to a song
 		} catch (importError) {
 			drumError = importError instanceof Error ? importError.message : 'The drum file could not be imported.';
 		} finally {
+			drumAbort = null;
 			drumBusy = false;
+			drumMainThread = false;
 			progressLabel = '';
 			progress = 0;
 		}
 	}
 
 	function handleCancel() {
+		handleAbort();
 		trackName = 'Lyrics';
 		trackKind = 'lyrics';
 		trackFormat = 'Lyric';
@@ -520,6 +569,9 @@ Model dialog used to add new tracks to a song
 				<div class="upload-progress">
 					<span>{progressLabel} - {progress}%</span>
 					<progress max="100" value={progress}></progress>
+					{#if (drumBusy && !drumMainThread) || (busy && createCancellable)}
+						<button class="btn-cancel" type="button" onclick={handleAbort}>Cancel</button>
+					{/if}
 				</div>
 			{/if}
 
@@ -557,13 +609,35 @@ Model dialog used to add new tracks to a song
 
 	.upload-progress {
 		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
 		font-size: 0.85rem;
 	}
 
+	.upload-progress > span {
+		flex: 0 0 100%;
+	}
+
 	.upload-progress progress {
+		flex: 1 1 auto;
 		width: 100%;
+	}
+
+	.btn-cancel {
+		flex: 0 0 auto;
+		border: 1px solid var(--sg-border, #555);
+		border-radius: 6px;
+		padding: 0.2rem 0.6rem;
+		background: transparent;
+		color: inherit;
+		font-size: 0.85rem;
+		cursor: pointer;
+	}
+
+	.btn-cancel:hover,
+	.btn-cancel:focus-visible {
+		background: var(--sg-surface-hover, rgba(255, 255, 255, 0.08));
 	}
 
 	.modal-overlay {

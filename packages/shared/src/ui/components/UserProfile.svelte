@@ -168,7 +168,7 @@
 								<dl>
 									<div><dt>Songs</dt><dd>{formatWithLimit(currentPlan.usage.songs, currentPlan.limits.songs)}</dd></div>
 									<div><dt>Sets</dt><dd>{formatWithLimit(currentPlan.usage.sets, currentPlan.limits.setlists)}</dd></div>
-									<div><dt>Bands</dt><dd>{formatWithLimit(currentPlan.usage.bands, undefined)}</dd></div>
+									<div><dt>Bands</dt><dd>{formatWithLimit(currentPlan.usage.bands, currentPlan.limits.bands)}</dd></div>
 								</dl>
 								<div class="storage-usage">
 									<div class="storage-usage-head">

@@ -89,6 +89,16 @@
 							closeMenu();
 						}}
 					>{item.label}</a>
+					{#each item.children ?? [] as child (child.label)}
+						<a
+							class="menu-child-link"
+							href={child.href}
+							onclick={(event) => {
+								child.onclick?.(event);
+								closeMenu();
+							}}
+						>{child.label}</a>
+					{/each}
 				{/each}
 			</div>
 
@@ -269,6 +279,13 @@
 	.side-menu a:focus-visible {
 		background: var(--sg-surface-hover);
 		color: var(--sg-text-strong);
+	}
+
+	.side-menu a.menu-child-link {
+		padding-left: 40px;
+		font-size: 0.85rem;
+		letter-spacing: 0.04em;
+		color: var(--sg-text-muted);
 	}
 
 	@media (max-width: 480px) {

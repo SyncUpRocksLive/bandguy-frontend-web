@@ -14,7 +14,9 @@ export default defineConfig({
 	plugins: [svelte({ hot: false })],
 	resolve: {
 		alias: {
-			'@shared': path.resolve(__dirname, './packages/shared/src')
+			'@shared': path.resolve(__dirname, './packages/shared/src'),
+			// The mixing room owns the song importers, so root tests reach into that app.
+			'@mixingroom': path.resolve(__dirname, './apps/mixingroom/src')
 		},
 		conditions: ['svelte']
 	},

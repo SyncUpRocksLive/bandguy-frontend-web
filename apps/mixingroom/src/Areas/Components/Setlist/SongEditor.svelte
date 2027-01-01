@@ -1,9 +1,17 @@
 <script lang="ts">
 	import { auth } from "@shared/ui/stores/Auth.svelte";
 	import { router } from "@/Router.svelte";
+	import GapEditor from "./GapEditor.svelte";
 	import { msToHMS } from "@shared/display/DisplayHelpers";
-	import { getSetComplete, getSongsOverview, saveSetsOverview } from "@shared/services/syncuprocks/musician/Api";
+	import { getSetComplete, getSongsOverview, saveSetlistConfiguration, saveSetsOverview } from "@shared/services/syncuprocks/musician/Api";
 	import type { SetComplete, SongOverview } from "@shared/services/syncuprocks/musician/Types";
+	import {
+		FIRST_SONG_POSITION,
+		defaultTransition,
+		parseSetlistConfiguration,
+		serializeSetlistConfiguration,
+		type SetlistTransition
+	} from "@shared/setlist/SetlistConfiguration";
 
 	interface Props<T> {
 		setId: number;
@@ -23,6 +31,8 @@
 	let dragPosition: 'above' | 'below' | null = $state(null);
 	let availableFilter = $state('');
 	let hasChanges = $state(false);
+	/** Pacing for the gap after each song, keyed by that song's id so reordering keeps it attached. */
+	let gaps = $state<Record<number, SetlistTransition>>({});
 
 	let availableSongs = $derived(
 		songs.filter(song => !setSongs.some(setSong => setSong.id === song.id))
@@ -53,6 +63,16 @@
 				setSongs = setComplete.songs
 					.map((song) => ({ id: song.id, name: song.name, setOrder: song.setOrder }))
 					.sort((a, b) => a.setOrder - b.setOrder);
+
+				const configuration = parseSetlistConfiguration(setComplete.configuration);
+				gaps = configuration.transitions.reduce<Record<number, SetlistTransition>>((acc, transition) => {
+					// Key 0 holds the gap before the first song; every other gap belongs to the song before it.
+					const key = transition.afterPosition === FIRST_SONG_POSITION
+						? FIRST_SONG_POSITION
+						: setSongs[transition.afterPosition - 1]?.id;
+					if (key !== undefined) acc[key] = transition;
+					return acc;
+				}, {});
 			} else {
 				error = result.error.message;
 			}
@@ -191,6 +211,31 @@
 		hasChanges = true;
 	}
 
+	function gapBefore(key: number): SetlistTransition {
+		return gaps[key] ?? defaultTransition(FIRST_SONG_POSITION);
+	}
+
+	function updateGap(key: number, patch: Partial<SetlistTransition>) {
+		gaps[key] = { ...gapBefore(key), ...patch };
+		gaps = { ...gaps };
+		hasChanges = true;
+	}
+
+	/** Positions come from the current order, so the stored gaps always match the songs on screen. */
+	function configurationForSave(): string | null {
+		const beforeFirst = gaps[FIRST_SONG_POSITION];
+		const transitions: SetlistTransition[] = [];
+
+		if (beforeFirst) transitions.push({ ...beforeFirst, afterPosition: FIRST_SONG_POSITION });
+
+		setSongs.forEach((song, index) => {
+			const transition = gaps[song.id];
+			if (transition) transitions.push({ ...transition, afterPosition: index + 1 });
+		});
+
+		return serializeSetlistConfiguration({ transitions });
+	}
+
 	async function saveSet() {
 		if (!hasChanges) {
 			return;
@@ -204,6 +249,11 @@
 			// TODO: DO NOT USE HIS METHOD. IT CACHES!!! And returns more than we need
 			const result = await saveSetsOverview(setId, setSongs);
 			if (result.ok) {
+				const configuration = await saveSetlistConfiguration(setId, configurationForSave());
+				if (!configuration.ok) {
+					error = configuration.error.message;
+					return;
+				}
 				console.log('Set saved successfully, new setId:', result.value);
 				router.replace('Setlists');
 				// Optionally, you could also update the local state here if you want to stay on the page
@@ -279,6 +329,12 @@
 				</div>
 				{#if setSongs.length > 0}
 					<ul class="song-list" ondragover={(event) => event.preventDefault()}>
+						<GapEditor
+							gap={gapBefore(0)}
+							allowBreak={false}
+							label="first song"
+							onchange={(patch) => updateGap(0, patch)}
+						/>
 						{#each setSongs as song, index (song.id)}
 							<li
 								class="song-row right-row {dragOverSongId === song.id ? `drag-over drag-${dragPosition}` : ''}"
@@ -297,6 +353,14 @@
 									🗑️
 								</button>
 							</li>
+							{#if index < setSongs.length - 1}
+								<GapEditor
+									gap={gapBefore(song.id)}
+									allowBreak={true}
+									label="then"
+									onchange={(patch) => updateGap(song.id, patch)}
+								/>
+							{/if}
 						{/each}
 					</ul>
 				{:else}

@@ -24,7 +24,7 @@ and lets the user replace the pattern by importing a new source file.
 		DRUM_IMPORT_ACCEPT,
 		DRUM_IMPORTER_VERSION,
 		importDrumTabFile
-	} from '@shared/parsers/tracks/DrumTabImport';
+	} from '@/Importers/drumTab/DrumTabImport';
 	import { readDrumTabConfiguration, writeDrumTabConfiguration } from '@shared/parsers/tracks/DrumTabTrack';
 	import {
 		barNumberAtTick,

@@ -8,6 +8,10 @@
 	import SongView from "@/Components/SongPlayback/SongView.svelte";
 	import { librarySource } from "@/Stores/LibrarySource.svelte";
 	import type { Song } from "@shared/services/syncuprocks/musician/Types";
+	import {
+		parseSetlistConfiguration,
+		transitionAfter
+	} from "@shared/setlist/SetlistConfiguration";
 
 	interface Props {
 		setId: number;
@@ -21,6 +25,10 @@
 		$peerStore.peerMode === PeerOperationMode.Host ||
 		($peerStore.peerMode === PeerOperationMode.Solo && !$peerStore.peerChannelDetail),
 	);
+
+	/** A break holds playback at a gap until the host continues. */
+	let breakHold = $state<{ label?: string } | null>(null);
+	let autoAdvancePending = false;
 
 	const query = createQuery(() => ({
 		queryKey: ["setlist", $librarySource.key, $syncStore.currentSetId],
@@ -38,9 +46,11 @@
 		enabled: !!$syncStore.currentSetId,
 	}));
 
-	function loadSong(song: Song) {
+	function loadSong(song: Song, startPaused = false) {
 		if ($syncStore.currentSongId === song.id) {
-			syncStore.updateState({ songPlayStatus: SongPlayStatus.Play });
+			syncStore.updateState({
+				songPlayStatus: startPaused ? SongPlayStatus.Pause : SongPlayStatus.Play,
+			});
 			return;
 		}
 
@@ -48,7 +58,7 @@
 			currentSongId: song.id,
 			currentSong: song,
 			playbackTimeMilliseconds: 0,
-			songPlayStatus: SongPlayStatus.Play,
+			songPlayStatus: startPaused ? SongPlayStatus.Pause : SongPlayStatus.Play,
 		});
 
 		syncStore.ensureCurrentSongLoaded({ loadAudio: ownsAudio });
@@ -62,38 +72,90 @@
 		syncStore.updateState({ songPlayStatus: SongPlayStatus.Pause });
 	}
 
+	const songs = $derived(query.data?.ok ? query.data.value.songs : []);
+	const configuration = $derived(
+		parseSetlistConfiguration(query.data?.ok ? query.data.value.configuration : null),
+	);
+	const currentIndex = $derived(
+		songs.findIndex((song) => song.id === $syncStore.currentSongId),
+	);
+	/**
+	 * Entering a song honours a break gap by loading it paused and waiting. Count-in gaps are not honoured yet: the
+	 * jam has no shared count-in clock, so they start straight in. See docs/jam/jam_playback_queue_countin.md.
+	 */
+	function enterSongAt(index: number) {
+		const song = songs[index];
+		if (!song) return;
+
+		autoAdvancePending = false;
+		breakHold = null;
+
+		const gap = transitionAfter(configuration, index);
+
+		if (gap.break) {
+			loadSong(song, true);
+			breakHold = { label: gap.label };
+			return;
+		}
+
+		loadSong(song);
+	}
+
 	function nextSong() {
-		if (
-			query.isLoading ||
-			!query.data ||
-			!query.data.ok ||
-			query.data.value.songs.length === 0
-		) {
+		if (query.isLoading || !query.data?.ok || songs.length === 0) {
 			LogInfo("No Valid State");
 			return;
 		}
 
-		let nextSong: Song | undefined = undefined;
-		if (!$syncStore.currentSong) {
-			nextSong = query.data.value.songs[0];
-		} else {
-			const currentIndex = query.data.value.songs.indexOf(
-				$syncStore.currentSong,
-			);
-			if (currentIndex < 0) {
-				nextSong = query.data.value.songs[0];
-			} else if (currentIndex + 1 >= query.data.value.songs.length) {
-				// Reach end, stop
-				pauseSong();
-				return;
-			} else {
-				nextSong = query.data.value.songs[currentIndex + 1];
-			}
+		if (currentIndex < 0) {
+			enterSongAt(0);
+			return;
 		}
 
-		// TODO: Scroll into view
-		loadSong(nextSong);
+		if (currentIndex + 1 >= songs.length) {
+			autoAdvancePending = false;
+			pauseSong();
+			return;
+		}
+
+		enterSongAt(currentIndex + 1);
 	}
+
+	/** Play means "continue from here": it releases a break and starts the current song. */
+	function handlePlay() {
+		if ($syncStore.songPlayStatus === SongPlayStatus.Play) return;
+
+		breakHold = null;
+
+		if (currentIndex < 0) {
+			enterSongAt(0);
+			return;
+		}
+
+		playSong();
+	}
+
+	function handleSongClick(song: Song) {
+		enterSongAt(songs.findIndex((candidate) => candidate.id === song.id));
+	}
+
+	function clearPreRoll() {
+		breakHold = null;
+	}
+
+	// The clock owner advances the set when the song runs out, following the same gap rules as Next.
+	$effect(() => {
+		const song = $syncStore.currentSong;
+		const status = $syncStore.songPlayStatus;
+		const time = $syncStore.playbackTimeMilliseconds;
+
+		if (!ownsAudio || !song || status !== SongPlayStatus.Play) return;
+		if (time < song.durationMilliseconds || autoAdvancePending) return;
+
+		autoAdvancePending = true;
+		LogInfo(`SetView::songFinished: advancing past ${song.name ?? song.id}`);
+		nextSong();
+	});
 
 	// Update state
 	$effect(() => {
@@ -101,6 +163,7 @@
 	});
 
 	onDestroy(() => {
+		clearPreRoll();
 		LogInfo("SetView::onDestroy: Cleaning up syncstore state");
 		syncStore.updateState({
 			currentSetId: undefined,
@@ -158,8 +221,8 @@
 						class="control-btn play-btn"
 						class:pulse={$syncStore.songPlayStatus ===
 							SongPlayStatus.Play}
-						onclick={playSong}
-						title="Start playing"
+						onclick={handlePlay}
+						title="Play / continue"
 					>
 						▶
 					</button>
@@ -185,7 +248,7 @@
 										song.id}
 									use:scrollIfActive={$syncStore.currentSongId ===
 										song.id}
-									onclick={() => loadSong(song)}
+									onclick={() => handleSongClick(song)}
 									title={`Play ${song.name || "?"}`}
 								>
 									▶ {song.name || "?"}
@@ -198,6 +261,13 @@
 
 			<!-- Main content area -->
 			<div class="main-content">
+				{#if breakHold}
+					<div class="pre-roll" role="status">
+						<span class="pre-roll-kicker">Break</span>
+						<span class="pre-roll-title">{breakHold.label ?? "Take your time"}</span>
+						<button class="pre-roll-skip" onclick={handlePlay}>Resume</button>
+					</div>
+				{/if}
 				{#if $syncStore.currentSongId}
 					<SongView song={$syncStore.currentSong!} ownsAudio={ownsAudio} />
 				{:else}
@@ -323,11 +393,60 @@
 	}
 
 	.main-content {
+		position: relative;
 		flex: 1;
 		min-width: 0;
 		background: var(--sg-surface-sunken);
 		display: flex;
 		flex-direction: column;
+	}
+
+	.pre-roll {
+		position: absolute;
+		top: 1rem;
+		left: 50%;
+		transform: translateX(-50%);
+		z-index: 20;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.25rem;
+		min-width: 14rem;
+		padding: 0.85rem 1.25rem;
+		border: 1px solid var(--sg-border-strong);
+		border-radius: 12px;
+		background: var(--sg-surface-sunken);
+		backdrop-filter: blur(10px);
+		box-shadow: 0 12px 30px var(--sg-shadow);
+		text-align: center;
+	}
+
+	.pre-roll-kicker {
+		font-size: 0.8rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--sg-text-muted);
+	}
+
+	.pre-roll-title {
+		font-size: 1.4rem;
+		font-weight: 700;
+		color: var(--sg-text-strong);
+	}
+
+	.pre-roll-skip {
+		margin-top: 0.25rem;
+		padding: 0.25rem 0.75rem;
+		border: 1px solid var(--sg-border);
+		border-radius: 6px;
+		background: var(--sg-surface-raised);
+		color: var(--sg-text);
+		font-size: 0.8rem;
+		cursor: pointer;
+	}
+
+	.pre-roll-skip:hover {
+		border-color: var(--sg-accent);
 	}
 
 	.no-song {

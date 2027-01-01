@@ -1,4 +1,4 @@
-export type ViewArea = 'Home' | 'SongLibrary' | 'Setlists' | 'Notes';
+export type ViewArea = 'Home' | 'SongLibrary' | 'Setlists' | 'News';
 
 interface Route {
 	area: ViewArea;
@@ -23,7 +23,7 @@ function toHash(route: Route) {
 }
 
 function isValidView(name: string): name is ViewArea {
-	return ['Home', 'SongLibrary', 'Setlists', 'Notes'].includes(name);
+	return ['Home', 'SongLibrary', 'Setlists', 'News'].includes(name);
 }
 
 // --- router state ---
