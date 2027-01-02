@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import Icon from './Icon.svelte';
+	import QuotaError from './QuotaError.svelte';
 
 	// TODO: 
 	// - Use keyboard events for save/cancel in edit mode, and maybe for delete confirmation as well. Also, navigating the list with arrow keys would be a nice enhancement for power users.
@@ -228,7 +229,7 @@
 		{#if loading}
 			<p>Loading...</p>
 		{:else if error}
-			<p>Error: {error}</p>
+			<QuotaError {error} />
 		{:else if items.length === 0}
 			<p>No items found.</p>
 		{:else}

@@ -96,8 +96,16 @@ export interface MusicianPlanLimits {
 	storageMegabytes: number;
 }
 
+/** One configured tier with nominal pricing, used for tier comparisons and upsell prompts. */
+export interface MusicianTier {
+	name: string;
+	priceMonthlyUsd: number;
+	limits: MusicianPlanLimits;
+}
+
 export interface MusicianPlan {
 	tierName: string;
 	limits: MusicianPlanLimits;
 	usage: MusicianCurrentUsage;
+	tiers?: MusicianTier[];
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import TrackStack from './TrackStack.svelte';
+	import QuotaError from '../QuotaError.svelte';
 	import ContextualEditor from './ContextualEditor.svelte';
 	import AddTrackModal from './AddTrackModal.svelte';
 	import TopDetailEditor from './TopDetailEditor.svelte';
@@ -191,7 +192,7 @@
 <div class="track-editor">
 	{#if error}
 		<div class="error-message">
-			Error: {error}
+			<QuotaError {error} />
 		</div>
 	{/if}
 

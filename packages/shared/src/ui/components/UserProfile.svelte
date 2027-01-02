@@ -7,6 +7,7 @@
 		formatMegabytesWithLimit,
 		formatWithLimit,
 		storageUsagePercent,
+		usagePercent,
 		usageTone
 	} from '@shared/ui/usageLimits';
 	import type { MusicianPlan } from '@shared/services/syncuprocks/musician/Types';
@@ -34,6 +35,83 @@
 			: ''
 	);
 	let hasStorageLimit = $derived((currentPlan?.limits.storageMegabytes ?? 0) > 0);
+
+	const NEAR_LIMIT_PERCENT = 80;
+	const MEBIBYTE = 1024 * 1024;
+
+	let tiers = $derived(currentPlan?.tiers ?? []);
+	let songsPercent = $derived(
+		currentPlan ? usagePercent(currentPlan.usage.songs, currentPlan.limits.songs) : 0
+	);
+	let setsPercent = $derived(
+		currentPlan ? usagePercent(currentPlan.usage.sets, currentPlan.limits.setlists) : 0
+	);
+	let nearLimit = $derived(
+		Math.max(songsPercent, setsPercent, storagePercent) >= NEAR_LIMIT_PERCENT
+	);
+	let topTierLimits = $derived(tiers.length > 0 ? tiers[tiers.length - 1].limits : null);
+	let exceedsTopTier = $derived(
+		currentPlan !== null &&
+		topTierLimits !== null &&
+		(currentPlan.usage.songs > topTierLimits.songs ||
+			currentPlan.usage.sets > topTierLimits.setlists ||
+			currentPlan.usage.totalDataBytes > topTierLimits.storageMegabytes * MEBIBYTE)
+	);
+	let tierIndex = $derived(
+		tiers.findIndex((t) => t.name.toLowerCase() === (currentPlan?.tierName ?? '').toLowerCase())
+	);
+	let currentTier = $derived(tierIndex >= 0 ? tiers[tierIndex] : null);
+	let nextTier = $derived(tierIndex >= 0 ? (tiers[tierIndex + 1] ?? null) : null);
+
+	let compareRows = $derived(
+		((): { label: string; current: string; next: string }[] => {
+			const cur = currentTier?.limits ?? currentPlan?.limits ?? null;
+			const next = nextTier?.limits ?? null;
+			const price = (tier: { priceMonthlyUsd: number } | null) =>
+				tier === null ? '—' : tier.priceMonthlyUsd === 0 ? 'Free' : `$${tier.priceMonthlyUsd}/mo`;
+			const num = (value: number | null, suffix = '') =>
+				value === null ? '—' : `${value}${suffix}`;
+			const storage = (megabytes: number | null) =>
+				megabytes === null ? '—' : megabytes >= 1024 ? `${megabytes / 1024} GB` : `${megabytes} MB`;
+			const usage = currentPlan?.usage ?? null;
+			return [
+				{ label: 'Price', current: price(currentTier), next: price(nextTier) },
+				{
+					label: 'Songs',
+					current: usage && cur ? `${usage.songs} / ${cur.songs}` : '—',
+					next: num(next?.songs ?? null)
+				},
+				{
+					label: 'Sets',
+					current: usage && cur ? `${usage.sets} / ${cur.setlists}` : '—',
+					next: num(next?.setlists ?? null)
+				},
+				{
+					label: 'Storage',
+					current:
+						usage && cur?.storageMegabytes
+							? formatMegabytesWithLimit(usage.totalDataBytes, cur.storageMegabytes)
+							: storage(cur?.storageMegabytes ?? null),
+					next: storage(next?.storageMegabytes ?? null)
+				},
+				{
+					label: 'Bands',
+					current: usage && cur ? `${usage.bands} / ${cur.bands}` : '—',
+					next: num(next?.bands ?? null)
+				}
+			];
+		})()
+	);
+
+	let upgradeChain = $derived(
+		((): string | null => {
+			const index = tiers.findIndex(
+				(t) => t.name.toLowerCase() === (currentPlan?.tierName ?? '').toLowerCase()
+			);
+			if (index < 0 || index === tiers.length - 1) return null;
+			return tiers.slice(index).map((t) => t.name).join(' → ');
+		})()
+	);
 
 	async function refreshUsage() {
 		const requestId = ++usageRequestId;
@@ -157,48 +235,128 @@
 						</a>
 						<section class="usage-section" aria-live="polite">
 							<h3>
-								Current usage
-								{#if currentPlan}<span class="plan-badge">{currentPlan.tierName}</span>{/if}
+								Current subscription
+								{#if currentPlan}
+								<span class="subscription-state">
+									Active
+									(<a
+										class="plan-badge"
+										href="/upgrade.html"
+										target="_blank"
+										rel="noopener"
+										title="Compare tiers and upgrade"
+									>
+										{currentPlan.tierName}
+									</a>
+									)
+								</span>
+								{/if}
 							</h3>
+							{#if currentPlan}
+							<p class="renews-line">Renews: Never</p>
+							{/if}
 							{#if usageLoading}
 								<p>Loading usage...</p>
 							{:else if usageError}
 								<p class="usage-error">{usageError}</p>
 							{:else if currentPlan}
-								<dl>
-									<div><dt>Songs</dt><dd>{formatWithLimit(currentPlan.usage.songs, currentPlan.limits.songs)}</dd></div>
-									<div><dt>Sets</dt><dd>{formatWithLimit(currentPlan.usage.sets, currentPlan.limits.setlists)}</dd></div>
-									<div><dt>Bands</dt><dd>{formatWithLimit(currentPlan.usage.bands, currentPlan.limits.bands)}</dd></div>
-								</dl>
-								<div class="storage-usage">
-									<div class="storage-usage-head">
-										<span class="storage-label">Storage</span>
-										<span class="storage-value">
-											{storageLabel}
+								{#if tiers.length > 0}
+									<table class="compare-table">
+										<thead>
+											<tr>
+												<th scope="col">Tiers</th>
+												<th scope="col">Current</th>
+												<th scope="col" class="next-col">
+													{nextTier?.name ?? 'Custom'}
+													{#if nextTier}
+														<a href="/upgrade.html" target="_blank" rel="noopener">
+															Upgrade
+														</a>
+													{/if}
+												</th>
+											</tr>
+										</thead>
+										<tbody>
+											{#each compareRows as row (row.label)}
+												<tr>
+													<th scope="row">{row.label}</th>
+													<td>{row.current}</td>
+													<td class="next-col">{row.next}</td>
+												</tr>
+											{/each}
 											{#if hasStorageLimit}
-												<span class="storage-percent">{Math.round(storagePercent)}%</span>
+												<tr class="meter-row">
+													<td colspan="3">
+														<div
+															class="storage-meter"
+															role="meter"
+															aria-label="Storage usage"
+															aria-valuemin="0"
+															aria-valuemax="100"
+															aria-valuenow={Math.round(storagePercent)}
+															aria-valuetext={`${storageLabel} (${Math.round(storagePercent)}%)`}
+														>
+															<span
+																class="storage-meter-fill {storageTone}"
+																style={`width: ${storagePercent}%`}
+															></span>
+														</div>
+													</td>
+												</tr>
 											{/if}
-										</span>
-									</div>
-									{#if hasStorageLimit}
-										<div
-											class="storage-meter"
-											role="meter"
-											aria-label="Storage usage"
-											aria-valuemin="0"
-											aria-valuemax="100"
-											aria-valuenow={Math.round(storagePercent)}
-											aria-valuetext={`${storageLabel} (${Math.round(storagePercent)}%)`}
-										>
-											<span
-												class="storage-meter-fill {storageTone}"
-												style={`width: ${storagePercent}%`}
-											></span>
-										</div>
+										</tbody>
+									</table>
+								{:else}
+									<dl>
+										<div><dt>Songs</dt><dd>{formatWithLimit(currentPlan.usage.songs, currentPlan.limits.songs)}</dd></div>
+										<div><dt>Sets</dt><dd>{formatWithLimit(currentPlan.usage.sets, currentPlan.limits.setlists)}</dd></div>
+										<div><dt>Bands</dt><dd>{formatWithLimit(currentPlan.usage.bands, currentPlan.limits.bands)}</dd></div>
+										<div><dt>Storage</dt><dd>{storageLabel}</dd></div>
+									</dl>
+								{/if}
+								{#if nextTier}
+									<p class="plans-note">
+										{nextTier.name} provides more room.
+										<a href="/upgrade.html" target="_blank" rel="noopener">
+											Compare &amp; upgrade
+										</a>
+									</p>
+								{:else}
+									<p class="plans-note">
+										Custom pricing options exist if needed.
+										<a href="/upgrade.html#custom-pricing" target="_blank" rel="noopener">
+											Contact our sales team
+										</a>
+									</p>
+								{/if}
+							{/if}
+						</section>
+
+						{#if currentPlan && !usageLoading && !usageError && tiers.length > 0}
+							{#if exceedsTopTier}
+								<div class="quota-banner danger" role="status">
+									Your usage is beyond the largest published tier. Custom pricing options
+									exist if needed.
+									<a href="/upgrade.html#custom-pricing" target="_blank" rel="noopener">
+										Contact our sales team
+									</a>
+								</div>
+							{:else if nearLimit}
+								<div class="quota-banner warning" role="status">
+									You're close to your {currentPlan.tierName} limits.
+									{#if upgradeChain}
+										<a href="/upgrade.html" target="_blank" rel="noopener">
+											Compare {upgradeChain}
+										</a>
+									{:else}
+										<a href="/upgrade.html" target="_blank" rel="noopener">
+											See upgrade options
+										</a>
 									{/if}
 								</div>
 							{/if}
-						</section>
+						{/if}
+
 						<button class="logout-button" onclick={logout}>Log out</button>
 					</div>
 				</div>
@@ -280,7 +438,10 @@
 
 	.profile-popover {
 		position: relative;
-		width: min(24rem, 100%);
+		width: min(30rem, 100%);
+		max-height: 85vh;
+		display: flex;
+		flex-direction: column;
 		margin: 0;
 		padding: 0;
 		overflow: hidden;
@@ -334,6 +495,7 @@
 
 	.profile-body {
 		padding: 1.25rem;
+		overflow-y: auto;
 	}
 
 	.user-info {
@@ -425,6 +587,109 @@
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.plan-badge:hover,
+	.plan-badge:focus-visible {
+		color: var(--sg-accent-contrast);
+		background: var(--sg-accent);
+		outline: none;
+	}
+
+	.quota-banner {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		border-radius: 0.45rem;
+		padding: 0.6rem 0.8rem;
+		font-size: 0.85rem;
+	}
+
+	.quota-banner a {
+		font-weight: 700;
+	}
+
+	.quota-banner.warning {
+		border: 1px solid var(--sg-warning);
+		color: var(--sg-text-strong);
+		background: var(--sg-surface);
+	}
+
+	.quota-banner.danger {
+		border: 1px solid var(--sg-danger);
+		color: var(--sg-text-strong);
+		background: var(--sg-surface);
+	}
+
+	.meter-row td {
+		padding: 0.35rem 0.4rem 0;
+	}
+
+	.subscription-state {
+		font-weight: 500;
+	}
+
+	.renews-line {
+		margin: 0 0 0.5rem;
+		font-size: 0.85rem;
+		color: var(--sg-text-muted, #9ca3af);
+	}
+
+	.compare-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.8rem;
+	}
+
+	.compare-table th,
+	.compare-table td {
+		padding: 0.22rem 0.4rem;
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.compare-table th[scope='row'],
+	.compare-table thead th:first-child {
+		text-align: left;
+	}
+
+	.compare-table thead th {
+		color: var(--sg-text-strong);
+		font-size: 0.82rem;
+	}
+
+	.compare-table tbody th {
+		color: var(--sg-text-muted);
+		font-weight: 400;
+	}
+
+	.compare-table td {
+		color: var(--sg-text-strong);
+	}
+
+	.compare-table .next-col {
+		color: var(--sg-accent);
+	}
+
+	.plan-current-pill {
+		margin-left: 0.4rem;
+		border-radius: 999px;
+		padding: 0.05rem 0.45rem;
+		color: var(--sg-accent-contrast);
+		background: var(--sg-accent);
+		font-size: 0.62rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.plans-note {
+		margin: 0.45rem 0 0;
+		color: var(--sg-text-muted);
+		font-size: 0.72rem;
 	}
 
 	.usage-section p {
@@ -508,22 +773,23 @@
 	}
 
 	.logout-button {
-		border: 1px solid var(--sg-border-subtle);
+		border: 1px solid var(--sg-danger);
 		border-radius: 0.45rem;
 		padding: 0.6rem 1rem;
-		color: var(--sg-text-muted);
-		background: transparent;
+		color: var(--sg-danger);
+		background: color-mix(in srgb, var(--sg-danger) 12%, transparent);
 		font: inherit;
 		font-size: 0.85rem;
+		font-weight: 600;
 		cursor: pointer;
 		transition: color 0.16s ease, background-color 0.16s ease;
 	}
 
 	.logout-button:hover,
 	.logout-button:focus-visible {
-		color: var(--sg-text-strong);
-		background: var(--sg-border-subtle);
-		outline: 2px solid var(--sg-border-strong);
+		color: #fff;
+		background: var(--sg-danger-hover);
+		outline: 2px solid var(--sg-danger);
 		outline-offset: 2px;
 	}
 
